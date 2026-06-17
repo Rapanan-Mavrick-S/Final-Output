@@ -1,0 +1,1819 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RESONANCE — A Comparative Musical Analysis</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400;1,700&family=Crimson+Pro:ital,wght@0,300;0,400;0,600;1,300;1,400&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+:root {
+  --ink: #f0e8d6;
+  --paper: #16120b;
+  --cream: #1e1912;
+  --amber: #e8a85a;
+  --amber-light: #f0c080;
+  --rust: #d46030;
+  --sage: #7aad6f;
+  --muted: #b0a090;
+  --border: #3a3028;
+  --shadow: rgba(0,0,0,0.4);
+  --annotation-bg: #f0e8d6;
+  --annotation-text: #16120b;
+  --progress-h: 3px;
+  --transition: 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+  --mcr-color: #d46030;
+  --yonezu-color: #7aad6f;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; font-size: 16px; }
+body {
+  font-family: 'Crimson Pro', Georgia, serif;
+  background-color: var(--paper);
+  color: var(--ink);
+  transition: background-color var(--transition), color var(--transition);
+  overflow-x: hidden;
+  line-height: 1.8;
+}
+
+#progress-bar {
+  position: fixed; top: 0; left: 0;
+  height: var(--progress-h);
+  background: linear-gradient(90deg, var(--amber), var(--rust));
+  width: 0%; z-index: 1000;
+  transition: width 0.1s linear;
+}
+
+nav {
+  position: fixed; top: var(--progress-h); left: 0; right: 0;
+  z-index: 900; display: flex; align-items: center;
+  justify-content: space-between; padding: 1rem 3rem;
+  background: var(--paper); border-bottom: 1px solid var(--border);
+  transition: background var(--transition), box-shadow 0.3s;
+}
+nav.scrolled { box-shadow: 0 2px 20px var(--shadow); }
+.nav-logo {
+  font-family: 'Playfair Display', serif; font-size: 1.4rem;
+  font-weight: 900; letter-spacing: 0.15em; color: var(--amber); text-decoration: none;
+}
+.nav-links { display: flex; gap: 2rem; list-style: none; align-items: center; }
+.nav-links a {
+  font-family: 'Space Mono', monospace; font-size: 0.7rem;
+  letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--muted); text-decoration: none; transition: color 0.2s;
+}
+.nav-links a:hover { color: var(--amber); }
+.nav-controls { display: flex; align-items: center; gap: 0.75rem; }
+
+/* ── Music toggle button (lives inside nav) ── */
+.music-btn {
+  background: rgba(232,168,90,0.12);
+  border: 1.5px solid var(--amber);
+  border-radius: 20px;
+  padding: 0.35rem 0.85rem;
+  cursor: pointer;
+  font-size: 0.78rem;
+  color: var(--amber);
+  transition: background 0.2s, color 0.2s, border-color 0.2s,
+              box-shadow 0.2s, transform 0.15s;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-family: 'Space Mono', monospace;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 0 6px rgba(232,168,90,0.18);
+  /* never grow wider than its content */
+  flex-shrink: 0;
+}
+.music-btn:hover {
+  background: rgba(232,168,90,0.26);
+  color: var(--amber-light);
+  border-color: var(--amber-light);
+  box-shadow: 0 0 14px rgba(232,168,90,0.32);
+  transform: scale(1.03);
+}
+.music-btn:active { transform: scale(0.97); }
+.music-btn.playing {
+  border-color: var(--amber-light);
+  color: var(--amber-light);
+  background: rgba(232,168,90,0.2);
+  box-shadow: 0 0 16px rgba(232,168,90,0.38);
+}
+
+/* Theme toggle hidden — dark mode only */
+.theme-toggle { display: none !important; }
+
+/* ── Bottom music player bar ── */
+#music-bar {
+  position: fixed;
+  /* sits just above the viewport bottom edge — never overlaps scrollable content
+     because the bar only appears when the user explicitly triggers it, and
+     body padding-bottom (set via JS) keeps content from hiding under it */
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 800;
+  background: var(--cream);
+  border-top: 2px solid var(--amber);
+  padding: 0.7rem 2.5rem;
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  /* slide-in from below */
+  transform: translateY(100%);
+  transition: transform 0.38s cubic-bezier(0.4, 0, 0.2, 1);
+  /* prevent bar from blocking pointer events when hidden */
+  pointer-events: none;
+  box-shadow: 0 -4px 24px rgba(0,0,0,0.35);
+}
+#music-bar.visible {
+  transform: translateY(0);
+  pointer-events: auto;
+}
+.music-bar-title {
+  font-family: 'Space Mono', monospace;
+  font-size: 0.62rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.music-bar-song {
+  font-family: 'Playfair Display', serif;
+  font-style: italic;
+  font-size: 0.9rem;
+  color: var(--amber-light);
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.music-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  flex-shrink: 0;
+}
+.music-play-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--amber);
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.85rem;
+  color: #16120b;
+  transition: background 0.2s, transform 0.15s;
+  flex-shrink: 0;
+}
+.music-play-btn:hover { background: var(--amber-light); transform: scale(1.08); }
+.music-play-btn:active { transform: scale(0.94); }
+.music-volume {
+  -webkit-appearance: none;
+  width: 80px;
+  height: 3px;
+  background: rgba(240,232,214,0.18);
+  border-radius: 2px;
+  outline: none;
+  cursor: pointer;
+}
+.music-volume::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--amber);
+  cursor: pointer;
+  transition: background 0.2s, transform 0.15s;
+}
+.music-volume::-webkit-slider-thumb:hover { background: var(--amber-light); transform: scale(1.2); }
+.music-close {
+  background: none;
+  border: none;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 1rem;
+  line-height: 1;
+  padding: 0.3rem;
+  border-radius: 50%;
+  transition: color 0.2s, background 0.2s;
+  flex-shrink: 0;
+}
+.music-close:hover { color: var(--ink); background: rgba(240,232,214,0.1); }
+
+.hero {
+  min-height: 100vh; display: grid;
+  grid-template-columns: 1fr 1fr; padding-top: 64px;
+  position: relative; overflow: hidden;
+}
+.hero-left {
+  display: flex; flex-direction: column; justify-content: center;
+  padding: 5rem 4rem 5rem 5rem; position: relative;
+}
+.hero-eyebrow {
+  font-family: 'Space Mono', monospace; font-size: 0.68rem;
+  letter-spacing: 0.25em; text-transform: uppercase;
+  color: var(--amber); margin-bottom: 1.5rem;
+}
+.hero-title {
+  font-family: 'Playfair Display', serif;
+  font-size: clamp(2.8rem, 5vw, 5rem); font-weight: 900;
+  line-height: 0.95; letter-spacing: -0.02em;
+  color: var(--ink); margin-bottom: 0.5rem;
+}
+.hero-title em { font-style: italic; color: var(--amber); }
+.hero-subtitle {
+  font-family: 'Playfair Display', serif;
+  font-size: clamp(1rem, 2vw, 1.25rem); font-style: italic;
+  color: var(--muted); margin-bottom: 2.5rem; line-height: 1.5;
+}
+.hero-songs { display: flex; flex-direction: column; gap: 1rem; margin-bottom: 3rem; }
+.hero-song-item {
+  display: flex; align-items: center; gap: 1rem;
+  padding: 1rem 1.25rem; border: 1px solid var(--border);
+  background: var(--cream); transition: all 0.25s; position: relative; overflow: hidden;
+}
+.hero-song-item::before {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0;
+  width: 3px; transition: width 0.3s;
+}
+.hero-song-item.mcr::before { background: var(--mcr-color); }
+.hero-song-item.yonezu::before { background: var(--yonezu-color); }
+.hero-song-item:hover { border-color: var(--amber); transform: translateX(4px); }
+.hero-song-label {
+  font-family: 'Space Mono', monospace; font-size: 0.58rem;
+  letter-spacing: 0.15em; text-transform: uppercase; color: var(--muted);
+}
+.hero-song-name { font-family: 'Playfair Display', serif; font-weight: 700; font-size: 1rem; color: var(--ink); }
+.hero-song-artist { font-size: 0.88rem; color: var(--muted); font-style: italic; }
+.hero-song-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; margin-left: auto; }
+.hero-song-item.mcr .hero-song-dot { background: var(--mcr-color); }
+.hero-song-item.yonezu .hero-song-dot { background: var(--yonezu-color); }
+
+.hero-cta {
+  display: inline-flex; align-items: center; gap: 0.75rem;
+  background: var(--amber); color: var(--paper);
+  font-family: 'Space Mono', monospace; font-size: 0.72rem;
+  letter-spacing: 0.15em; text-transform: uppercase;
+  text-decoration: none; padding: 1rem 2rem; border: none;
+  cursor: pointer; transition: all 0.25s; align-self: flex-start;
+}
+.hero-cta:hover { background: var(--rust); transform: translateY(-2px); box-shadow: 0 6px 20px rgba(155,61,26,0.3); }
+.hero-cta-arrow { transition: transform 0.2s; }
+.hero-cta:hover .hero-cta-arrow { transform: translateX(4px); }
+
+.hero-right {
+  position: relative; display: flex; align-items: stretch;
+  overflow: hidden; border-left: 1px solid var(--border);
+}
+.hero-right-split { display: grid; grid-template-rows: 1fr 1fr; width: 100%; }
+.hero-img-panel {
+  position: relative; overflow: hidden;
+  display: flex; align-items: flex-end; padding: 2rem;
+}
+.hero-img-panel img {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; transition: transform 0.6s ease;
+  filter: sepia(0.3) contrast(1.1);
+}
+.hero-img-panel:hover img { transform: scale(1.04); }
+.hero-img-overlay {
+  position: absolute; inset: 0;
+  background: linear-gradient(to top, rgba(26,18,9,0.75) 0%, transparent 60%);
+}
+.hero-img-label {
+  position: relative; z-index: 2;
+  font-family: 'Space Mono', monospace; font-size: 0.65rem;
+  letter-spacing: 0.2em; text-transform: uppercase; color: rgba(245,240,232,0.7);
+}
+.hero-img-title {
+  position: relative; z-index: 2;
+  font-family: 'Playfair Display', serif; font-size: 1.1rem;
+  font-weight: 700; font-style: italic; color: #f5f0e8;
+  margin-top: 0.25rem;
+}
+.hero-img-panel.mcr-panel { border-bottom: 1px solid var(--border); }
+
+.hero-ornament {
+  position: absolute; bottom: 3rem; left: 3rem;
+  display: flex; flex-direction: column; align-items: center; gap: 0.5rem;
+  color: var(--muted); font-family: 'Space Mono', monospace; font-size: 0.62rem;
+  letter-spacing: 0.2em; text-transform: uppercase;
+  animation: bounce 2s ease-in-out infinite; z-index: 10;
+}
+.hero-ornament-line { width: 1px; height: 40px; background: var(--amber); }
+@keyframes bounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(5px); }
+}
+
+section { padding: 6rem 0; position: relative; }
+.container { max-width: 900px; margin: 0 auto; padding: 0 2rem; }
+.container-wide { max-width: 1200px; margin: 0 auto; padding: 0 2rem; }
+.section-label {
+  font-family: 'Space Mono', monospace; font-size: 0.65rem;
+  letter-spacing: 0.3em; text-transform: uppercase; color: var(--amber);
+  display: flex; align-items: center; gap: 1rem; margin-bottom: 2.5rem;
+}
+.section-label::before {
+  content: ''; display: inline-block; width: 30px; height: 1px; background: var(--amber);
+}
+.section-title {
+  font-family: 'Playfair Display', serif;
+  font-size: clamp(2rem, 4vw, 3rem); font-weight: 700;
+  line-height: 1.15; margin-bottom: 1.5rem; color: var(--ink);
+}
+
+#about { background: var(--cream); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.about-grid { display: grid; grid-template-columns: 1fr 1.4fr; gap: 5rem; align-items: start; }
+.about-aside { position: sticky; top: 100px; }
+.about-quote {
+  border-left: 3px solid var(--amber);
+  padding: 1.5rem 0 1.5rem 1.5rem;
+  font-family: 'Playfair Display', serif; font-style: italic;
+  font-size: 1.2rem; line-height: 1.6; color: var(--muted); margin-bottom: 2rem;
+}
+.about-legend {
+  font-family: 'Space Mono', monospace; font-size: 0.65rem;
+  letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--muted); line-height: 2.2;
+}
+.about-legend-item { display: flex; align-items: center; gap: 0.5rem; }
+.legend-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.about-body p { font-size: 1.1rem; line-height: 1.9; color: var(--ink); margin-bottom: 1.25rem; }
+.about-body p:first-child::first-letter {
+  font-family: 'Playfair Display', serif; font-size: 3.5rem; font-weight: 900;
+  float: left; line-height: 0.8; padding-right: 0.15em; color: var(--amber); margin-top: 0.05em;
+}
+
+#gallery { padding: 6rem 0; }
+.gallery-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; margin-top: 3rem; }
+.song-card {
+  position: relative; overflow: hidden; border: 1px solid var(--border);
+  transition: transform 0.35s, box-shadow 0.35s, border-color 0.25s;
+  cursor: default; background: var(--cream);
+}
+.song-card:hover { transform: translateY(-6px); box-shadow: 0 20px 48px var(--shadow); border-color: var(--amber); }
+.song-card-img { width: 100%; aspect-ratio: 16/10; overflow: hidden; }
+.song-card-img img {
+  width: 100%; height: 100%; object-fit: cover;
+  transition: transform 0.6s ease; filter: sepia(0.2) contrast(1.05);
+}
+.song-card:hover .song-card-img img { transform: scale(1.06); }
+.song-card-body { padding: 1.75rem; }
+.song-card-tag {
+  font-family: 'Space Mono', monospace; font-size: 0.6rem;
+  letter-spacing: 0.2em; text-transform: uppercase; margin-bottom: 0.75rem;
+}
+.song-card.mcr .song-card-tag { color: var(--mcr-color); }
+.song-card.yonezu .song-card-tag { color: var(--yonezu-color); }
+.song-card-title { font-family: 'Playfair Display', serif; font-size: 1.4rem; font-weight: 700; font-style: italic; color: var(--ink); margin-bottom: 0.35rem; }
+.song-card-artist { font-size: 0.9rem; color: var(--muted); margin-bottom: 1rem; }
+.song-card-desc { font-size: 0.97rem; line-height: 1.75; color: var(--muted); }
+.song-card-bar { height: 3px; width: 40px; margin-bottom: 1.25rem; transition: width 0.4s; }
+.song-card:hover .song-card-bar { width: 100%; }
+.song-card.mcr .song-card-bar { background: var(--mcr-color); }
+.song-card.yonezu .song-card-bar { background: var(--yonezu-color); }
+
+#reader { padding: 0; }
+.reader-header { background: var(--ink); color: var(--paper); padding: 3rem 0 0; }
+.reader-header { background: var(--cream) !important; }
+.reader-nav { display: flex; align-items: flex-end; margin-top: 2rem; flex-wrap: wrap; }
+.reader-tab {
+  font-family: 'Space Mono', monospace; font-size: 0.72rem;
+  letter-spacing: 0.15em; text-transform: uppercase; padding: 0.85rem 2.5rem;
+  background: transparent; border: none; cursor: pointer; transition: all 0.25s;
+  color: rgba(245,240,232,0.45);
+}
+[data-theme="dark"] .reader-tab { color: var(--muted); }
+.reader-tab.active { background: var(--paper); color: var(--amber); }
+.reader-tab:not(.active):hover { color: rgba(245,240,232,0.8); }
+.reader-body { padding: 5rem 0; }
+.text-panel { display: none; opacity: 0; transform: translateY(12px); transition: opacity var(--transition), transform var(--transition); }
+.text-panel.active { display: block; opacity: 1; transform: translateY(0); }
+.text-content { font-family: 'Crimson Pro', serif; font-size: 1.2rem; line-height: 2; color: var(--ink); }
+.text-content h2 {
+  font-family: 'Playfair Display', serif; font-size: 1.8rem;
+  font-weight: 700; font-style: italic; color: var(--amber);
+  margin: 3rem 0 1rem; padding-top: 2rem; border-top: 1px solid var(--border);
+}
+.text-content h2:first-child { margin-top: 0; padding-top: 0; border-top: none; }
+.text-content p { margin-bottom: 1.5rem; text-align: justify; text-justify: inter-word; }
+.text-content p:first-of-type::first-letter {
+  font-family: 'Playfair Display', serif; font-size: 3.5rem; font-weight: 900;
+  float: left; line-height: 0.8; padding-right: 0.12em; color: var(--amber); margin-top: 0.08em;
+}
+
+.parallel-toggle {
+  display: flex; align-items: center; gap: 0.75rem; margin-bottom: 3rem;
+  font-family: 'Space Mono', monospace; font-size: 0.68rem;
+  letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted);
+}
+.toggle-switch {
+  position: relative; width: 44px; height: 24px;
+  background: var(--border); border-radius: 12px; border: none;
+  cursor: pointer; transition: background 0.3s;
+}
+.toggle-switch.on { background: var(--sage); }
+.toggle-knob {
+  position: absolute; top: 3px; left: 3px; width: 18px; height: 18px;
+  background: white; border-radius: 50%; transition: transform 0.3s;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+}
+.toggle-switch.on .toggle-knob { transform: translateX(20px); }
+.parallel-grid { display: none; grid-template-columns: 1fr 1fr; gap: 3rem; margin-top: 2rem; }
+.parallel-grid.active { display: grid; }
+.parallel-col-label {
+  font-family: 'Space Mono', monospace; font-size: 0.65rem; letter-spacing: 0.2em;
+  text-transform: uppercase; margin-bottom: 1.5rem; padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
+.parallel-col-label.mcr-label { color: var(--mcr-color); }
+.parallel-col-label.yonezu-label { color: var(--yonezu-color); }
+.parallel-col p { font-size: 1rem; line-height: 1.9; margin-bottom: 1.25rem; padding: 0.5rem; border-radius: 2px; transition: background 0.2s; text-align: justify; color: var(--ink); }
+.parallel-col p:hover { background: var(--cream); }
+
+.anno {
+  position: relative; display: inline; cursor: pointer;
+  text-decoration: underline; text-decoration-style: dotted;
+  text-decoration-color: var(--amber); text-underline-offset: 3px;
+  color: inherit; transition: color 0.2s;
+}
+.anno:hover, .anno:focus { color: var(--amber); outline: none; }
+.anno-badge {
+  display: inline-block; width: 14px; height: 14px; background: var(--amber);
+  color: var(--paper); border-radius: 50%; font-family: 'Space Mono', monospace;
+  font-size: 0.55rem; font-weight: 700; line-height: 14px; text-align: center;
+  vertical-align: super; margin-left: 2px; transition: background 0.2s;
+}
+.anno:hover .anno-badge { background: var(--rust); }
+.tooltip {
+  display: none; position: absolute; bottom: calc(100% + 12px); left: 50%;
+  transform: translateX(-50%); z-index: 500; width: 280px;
+  background: var(--annotation-bg); color: var(--annotation-text);
+  border-radius: 2px; padding: 1rem 1.25rem;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.35); pointer-events: none;
+}
+.tooltip::after {
+  content: ''; position: absolute; top: 100%; left: 50%; transform: translateX(-50%);
+  border: 6px solid transparent; border-top-color: var(--annotation-bg);
+}
+.anno:hover .tooltip, .anno:focus .tooltip, .anno.open .tooltip { display: block; animation: tooltipIn 0.2s ease; }
+@keyframes tooltipIn {
+  from { opacity: 0; transform: translateX(-50%) translateY(6px); }
+  to { opacity: 1; transform: translateX(-50%) translateY(0); }
+}
+.tooltip-tag { font-family: 'Space Mono', monospace; font-size: 0.6rem; letter-spacing: 0.15em; text-transform: uppercase; opacity: 0.55; margin-bottom: 0.5rem; }
+.tooltip-title { font-family: 'Playfair Display', serif; font-size: 0.95rem; font-weight: 700; margin-bottom: 0.4rem; color: var(--amber-light); }
+.tooltip-body { font-family: 'Crimson Pro', serif; font-size: 0.9rem; line-height: 1.6; opacity: 0.9; }
+
+/* ══════════════════════════════
+   LYRICS TRANSLATION SECTION
+══════════════════════════════ */
+#lyrics-section {
+  background: var(--paper);
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  padding: 6rem 0;
+}
+
+.lyrics-song-tabs {
+  display: flex; gap: 0; border: 1px solid var(--border);
+  overflow: hidden; margin: 0 auto 1.5rem;
+  width: fit-content;
+}
+.lyrics-song-tab {
+  font-family: 'Space Mono', monospace; font-size: 0.65rem;
+  letter-spacing: 0.12em; text-transform: uppercase; padding: 0.75rem 1.5rem;
+  background: transparent; border: none; cursor: pointer; transition: all 0.25s;
+  color: var(--muted);
+}
+.lyrics-song-tab.active.mcr-tab { background: var(--mcr-color); color: #f5f0e8; }
+.lyrics-song-tab.active.yonezu-tab { background: var(--yonezu-color); color: #f5f0e8; }
+.lyrics-song-tab.active.compare-tab { background: var(--amber); color: #f5f0e8; }
+.lyrics-song-tab:not(.active):hover { background: var(--cream); color: var(--ink); }
+
+.lyrics-view-tabs {
+  display: flex; gap: 0.5rem; justify-content: center; flex-wrap: wrap;
+  margin-bottom: 1.5rem;
+}
+.lyrics-view-tab {
+  font-family: 'Space Mono', monospace; font-size: 0.6rem;
+  letter-spacing: 0.12em; text-transform: uppercase; padding: 0.5rem 1.1rem;
+  background: var(--cream); border: 1px solid var(--border);
+  cursor: pointer; transition: all 0.2s; color: var(--muted);
+  border-radius: 2px;
+}
+.lyrics-view-tab.active { background: var(--amber); color: #f5f0e8; border-color: var(--amber); }
+.lyrics-view-tab:not(.active):hover { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+
+.lyrics-header-area { text-align: center; margin-bottom: 2.5rem; }
+
+.translation-note {
+  font-family: 'Space Mono', monospace; font-size: 0.6rem;
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
+  background: var(--cream); border: 1px solid var(--border);
+  padding: 0.55rem 1rem; display: inline-block; margin-bottom: 2.5rem;
+  border-radius: 2px;
+}
+
+.lyrics-content-area { min-height: 400px; }
+
+.lyrics-panel { display: none; animation: lyricsFadeIn 0.4s ease; }
+.lyrics-panel.active { display: block; }
+@keyframes lyricsFadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.lyrics-block {
+  max-width: 680px; margin: 0 auto;
+  font-family: 'Crimson Pro', serif; font-size: 1.15rem; line-height: 2.3;
+  color: var(--ink);
+}
+.lyrics-stanza { margin-bottom: 2.25rem; }
+.lyrics-section-label {
+  display: block;
+  font-family: 'Space Mono', monospace;
+  font-size: 0.68rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--amber);
+  opacity: 0.85;
+  margin: 1.4rem 0 0.5rem 0;
+  padding-bottom: 0.25rem;
+  border-bottom: 1px solid var(--border);
+}
+.lyrics-section-label:first-child { margin-top: 0; }
+.lyrics-line {
+  display: block; transition: background 0.15s, color 0.15s;
+  border-radius: 2px; cursor: default; position: relative;
+  padding: 0.1rem 0.6rem; margin: 0 -0.6rem;
+}
+.lyrics-line:hover { background: rgba(200,135,58,0.06); }
+.lyrics-line.has-annotation {
+  border-left: 2px solid var(--amber);
+  padding-left: 0.9rem;
+  cursor: help;
+}
+.lyrics-line.has-annotation:hover { color: var(--amber); }
+.lyrics-annotation-popup {
+  display: none; position: absolute; left: 0; top: calc(100% + 6px);
+  z-index: 300; background: var(--annotation-bg); color: var(--annotation-text);
+  padding: 0.9rem 1.1rem; border-radius: 2px; width: 330px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.35); font-size: 0.88rem; line-height: 1.55;
+  font-family: 'Crimson Pro', serif;
+}
+.lyrics-line.has-annotation:hover .lyrics-annotation-popup { display: block; animation: tooltipIn 0.2s ease; }
+.lyrics-annotation-label {
+  font-family: 'Space Mono', monospace; font-size: 0.58rem; letter-spacing: 0.15em;
+  text-transform: uppercase; color: var(--amber-light); margin-bottom: 0.4rem; display: block;
+}
+
+.lyrics-compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3rem; align-items: start; }
+.lyrics-compare-label {
+  font-family: 'Space Mono', monospace; font-size: 0.6rem;
+  letter-spacing: 0.18em; text-transform: uppercase; margin-bottom: 1.5rem;
+  padding-bottom: 0.75rem; border-bottom: 2px solid;
+}
+.lyrics-compare-label.mcr { color: var(--mcr-color); border-color: var(--mcr-color); }
+.lyrics-compare-label.yonezu { color: var(--yonezu-color); border-color: var(--yonezu-color); }
+
+/* Comparison Table */
+#comparison { background: var(--cream); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0; margin-top: 3rem; border: 1px solid var(--border); }
+.compare-col { padding: 0; }
+.compare-col-header {
+  padding: 1.5rem 2rem; font-family: 'Space Mono', monospace;
+  font-size: 0.68rem; letter-spacing: 0.2em; text-transform: uppercase;
+  border-bottom: 2px solid;
+}
+.compare-col.mcr-col .compare-col-header { color: var(--mcr-color); border-color: var(--mcr-color); background: rgba(155,61,26,0.04); }
+.compare-col.yonezu-col .compare-col-header { color: var(--yonezu-color); border-color: var(--yonezu-color); background: rgba(74,103,65,0.04); border-left: 1px solid var(--border); }
+.compare-row { display: contents; }
+.compare-cell {
+  padding: 1.5rem 2rem; border-bottom: 1px solid var(--border);
+  font-size: 0.97rem; line-height: 1.7; color: var(--ink);
+  transition: background 0.2s;
+}
+.compare-cell:nth-child(2) { border-left: 1px solid var(--border); }
+.compare-cell:hover { background: var(--paper); }
+.compare-category {
+  font-family: 'Space Mono', monospace; font-size: 0.58rem;
+  letter-spacing: 0.15em; text-transform: uppercase; color: var(--muted);
+  margin-bottom: 0.5rem;
+}
+.compare-value { font-size: 0.95rem; line-height: 1.65; color: var(--ink); }
+
+#annotations { background: var(--cream); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.anno-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1.5rem; margin-top: 3rem; }
+.anno-card {
+  background: var(--paper); border: 1px solid var(--border); padding: 1.5rem;
+  transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s;
+}
+.anno-card:hover { border-color: var(--amber); transform: translateY(-3px); box-shadow: 0 8px 24px var(--shadow); }
+.anno-card-tag { font-family: 'Space Mono', monospace; font-size: 0.6rem; letter-spacing: 0.2em; text-transform: uppercase; margin-bottom: 0.75rem; }
+.anno-card-tag.mcr { color: var(--mcr-color); }
+.anno-card-tag.yonezu { color: var(--yonezu-color); }
+.anno-card-tag.both { color: var(--amber); }
+.anno-card-title { font-family: 'Playfair Display', serif; font-size: 1.1rem; font-weight: 700; color: var(--ink); margin-bottom: 0.5rem; }
+.anno-card-sub { font-family: 'Crimson Pro', serif; font-style: italic; color: var(--muted); font-size: 0.9rem; margin-bottom: 0.75rem; }
+.anno-card-body { font-size: 0.95rem; line-height: 1.65; color: var(--muted); }
+
+#reflection { padding: 6rem 0; }
+.reflection-body p { font-size: 1.15rem; line-height: 1.95; margin-bottom: 1.5rem; color: var(--ink); }
+.reflection-pull {
+  border-left: 3px solid var(--rust); padding: 1.75rem 2rem; margin: 2.5rem 0;
+  background: var(--cream); font-family: 'Playfair Display', serif; font-style: italic;
+  font-size: 1.3rem; line-height: 1.6; color: var(--rust);
+}
+.translator-sig { margin-top: 3rem; padding-top: 2rem; border-top: 1px solid var(--border); display: flex; align-items: center; gap: 1.5rem; }
+.sig-avatar {
+  width: 56px; height: 56px; border-radius: 50%;
+  background: linear-gradient(135deg, var(--amber), var(--rust));
+  display: flex; align-items: center; justify-content: center;
+  font-family: 'Playfair Display', serif; font-size: 1.4rem;
+  color: #f5f0e8; font-weight: 900; flex-shrink: 0;
+}
+.sig-name { font-family: 'Playfair Display', serif; font-weight: 700; font-size: 1rem; color: var(--ink); }
+.sig-role { font-family: 'Space Mono', monospace; font-size: 0.65rem; letter-spacing: 0.1em; color: var(--muted); text-transform: uppercase; margin-top: 0.2rem; }
+
+.image-banner {
+  position: relative; height: 340px; overflow: hidden;
+  border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);
+}
+.image-banner img { width: 100%; height: 100%; object-fit: cover; filter: sepia(0.35) contrast(1.1); transition: transform 8s ease; }
+.image-banner:hover img { transform: scale(1.04); }
+.image-banner-overlay {
+  position: absolute; inset: 0;
+  background: linear-gradient(to right, rgba(26,18,9,0.7) 0%, rgba(26,18,9,0.3) 50%, rgba(26,18,9,0.7) 100%);
+  display: flex; align-items: center; justify-content: center;
+}
+.image-banner-text {
+  font-family: 'Playfair Display', serif; font-size: clamp(1.5rem, 4vw, 3rem);
+  font-weight: 900; font-style: italic; color: #f5f0e8;
+  text-align: center; letter-spacing: -0.02em;
+  text-shadow: 0 2px 20px rgba(0,0,0,0.5);
+}
+.image-banner-text span { color: var(--amber-light); }
+
+footer { background: var(--ink); color: var(--paper); padding: 4rem 0 3rem; border-top: 3px solid var(--amber); }
+footer { background: var(--cream); border-top-color: var(--amber); }
+.footer-inner { display: grid; grid-template-columns: 1fr auto; gap: 3rem; align-items: start; }
+.footer-brand { font-family: 'Playfair Display', serif; font-size: 2rem; font-weight: 900; letter-spacing: 0.1em; color: var(--amber); margin-bottom: 0.5rem; }
+.footer-desc { font-size: 0.9rem; opacity: 0.65; max-width: 360px; line-height: 1.7; font-family: 'Crimson Pro', serif; color: #f5f0e8; }
+.footer-desc { color: var(--ink) !important; }
+.footer-links { display: flex; flex-direction: column; gap: 0.6rem; text-align: right; }
+.footer-links a { font-family: 'Space Mono', monospace; font-size: 0.65rem; letter-spacing: 0.15em; text-transform: uppercase; color: rgba(245,240,232,0.5); text-decoration: none; transition: color 0.2s; cursor: pointer; }
+.footer-links a { color: var(--muted) !important; }
+.footer-links a:hover { color: var(--amber); }
+.footer-bottom { margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid rgba(245,240,232,0.1); font-family: 'Space Mono', monospace; font-size: 0.6rem; letter-spacing: 0.1em; opacity: 0.4; text-align: center; color: #f5f0e8; }
+[data-theme="dark"] .footer-bottom { border-top-color: var(--border); color: var(--ink); }
+
+.reveal { opacity: 0; transform: translateY(30px); transition: opacity 0.7s ease, transform 0.7s ease; }
+.reveal.visible { opacity: 1; transform: translateY(0); }
+.reveal-delay-1 { transition-delay: 0.1s; }
+.reveal-delay-2 { transition-delay: 0.2s; }
+.reveal-delay-3 { transition-delay: 0.3s; }
+
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.6; transform: scale(1.4); }
+}
+.pulse { animation: pulse-dot 1.5s ease-in-out infinite; }
+
+@media (max-width: 768px) {
+  nav { padding: 1rem 1.5rem; }
+  .nav-links { display: none; }
+  .hero { grid-template-columns: 1fr; min-height: auto; }
+  .hero-left { padding: 7rem 1.5rem 3rem; }
+  .hero-right { min-height: 280px; }
+  .hero-right-split { grid-template-rows: 1fr 1fr; height: 280px; }
+  .about-grid { grid-template-columns: 1fr; gap: 2rem; }
+  .about-aside { position: static; }
+  .container { padding: 0 1.5rem; }
+  .gallery-grid { grid-template-columns: 1fr; }
+  .compare-grid { grid-template-columns: 1fr; }
+  .compare-col.yonezu-col .compare-col-header { border-left: none; border-top: 1px solid var(--border); }
+  .compare-cell:nth-child(2) { border-left: none; border-top: 1px solid var(--border); }
+  .parallel-grid { grid-template-columns: 1fr; }
+  .reader-tab { padding: 0.7rem 1.25rem; font-size: 0.63rem; }
+  .footer-inner { grid-template-columns: 1fr; }
+  .footer-links { text-align: left; }
+  #music-bar { padding: 0.65rem 1.25rem; gap: 0.75rem; }
+  .music-bar-song { display: none; }
+  .music-bar-title { display: none; }
+  .music-volume { width: 60px; }
+  .nav-controls { gap: 0.5rem; }
+  .tooltip { width: 230px; }
+  .lyrics-compare-grid { grid-template-columns: 1fr; }
+  .lyrics-annotation-popup { width: 270px; left: 0; }
+}
+@media (max-width: 480px) {
+  .hero-title { font-size: 2.5rem; }
+  section { padding: 4rem 0; }
+}
+
+:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
+::selection { background: var(--amber); color: #f5f0e8; }
+</style>
+</head>
+<body data-theme="light">
+
+<div id="progress-bar" role="progressbar" aria-label="Reading progress"></div>
+
+<nav id="main-nav" aria-label="Main navigation">
+  <a href="#" class="nav-logo">RESONANCE</a>
+  <ul class="nav-links">
+    <li><a href="#about">Overview</a></li>
+    <li><a href="#gallery">Songs</a></li>
+    <li><a href="#reader">Analysis</a></li>
+    <li><a href="#lyrics-section">Lyrics</a></li>
+    <li><a href="#comparison">Compare</a></li>
+    <li><a href="#reflection">Reflection</a></li>
+  </ul>
+  <div class="nav-controls">
+    <button class="music-btn" id="music-toggle-btn" aria-label="Toggle background music">
+      <span id="music-icon" aria-hidden="true">&#9834;</span> Ambience
+    </button>
+    <button class="theme-toggle" id="theme-toggle" aria-label="Toggle dark/light mode">
+      <span id="theme-icon" aria-hidden="true">&#127769;</span>
+      <span id="theme-label">Dark</span>
+    </button>
+  </div>
+</nav>
+
+<div id="music-bar" role="complementary" aria-label="Background music player">
+  <span class="music-bar-title">Now Playing</span>
+  <span class="music-bar-song" id="music-bar-song">Ambient Atmosphere &#8212; Soft Background</span>
+  <div class="music-controls">
+    <button class="music-play-btn" id="music-play-btn" aria-label="Play/Pause music">&#9654;</button>
+    <input type="range" class="music-volume" id="music-volume" min="0" max="1" step="0.05" value="0.3" aria-label="Volume">
+    <button class="music-close" id="music-close" aria-label="Close music player">&#x2715;</button>
+  </div>
+</div>
+
+<audio id="bg-music" loop>
+  <source src="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3" type="audio/mpeg">
+</audio>
+
+<!-- HERO -->
+<section class="hero" aria-label="Introduction">
+  <div class="hero-left">
+    <p class="hero-eyebrow">A Cross-Cultural Musical Analysis</p>
+    <h1 class="hero-title">
+      Two Songs,<br>
+      <em>One World</em><br>
+      in Pain
+    </h1>
+    <p class="hero-subtitle">Global North meets Global South &#8212;<br>ugliness, grief, and what lies beneath.</p>
+
+    <div class="hero-songs">
+      <div class="hero-song-item mcr">
+        <div>
+          <p class="hero-song-label">Global North &middot; Emo / Punk Rock</p>
+          <p class="hero-song-name">The World Is Ugly</p>
+          <p class="hero-song-artist">My Chemical Romance</p>
+        </div>
+        <div class="hero-song-dot"></div>
+      </div>
+      <div class="hero-song-item yonezu">
+        <div>
+          <p class="hero-song-label">Global South &middot; J-Pop / Art Pop</p>
+          <p class="hero-song-name">Lemon (&#12524;&#12514;&#12531;)</p>
+          <p class="hero-song-artist">Kenshi Yonezu</p>
+        </div>
+        <div class="hero-song-dot"></div>
+      </div>
+    </div>
+
+    <a href="#about" class="hero-cta" role="button">
+      Begin the Analysis
+      <span class="hero-cta-arrow" aria-hidden="true">&#x2192;</span>
+    </a>
+  </div>
+
+  <div class="hero-right" aria-label="Song imagery">
+    <div class="hero-right-split">
+      <div class="hero-img-panel mcr-panel">
+        <img src="https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=800&auto=format&fit=crop&q=80" alt="Dark atmospheric concert stage representing My Chemical Romance">
+        <div class="hero-img-overlay"></div>
+        <div style="position:relative;z-index:2;">
+          <p class="hero-img-label">My Chemical Romance</p>
+          <p class="hero-img-title">The World Is Ugly</p>
+        </div>
+      </div>
+      <div class="hero-img-panel">
+        <img src="https://images.unsplash.com/photo-1528360983277-13d401cdc186?w=800&auto=format&fit=crop&q=80" alt="Soft golden Japanese aesthetic representing Kenshi Yonezu's Lemon">
+        <div class="hero-img-overlay"></div>
+        <div style="position:relative;z-index:2;">
+          <p class="hero-img-label">Kenshi Yonezu</p>
+          <p class="hero-img-title">Lemon (&#12524;&#12514;&#12531;)</p>
+        </div>
+      </div>
+    </div>
+    <div class="hero-ornament" aria-hidden="true">
+      <span>Scroll</span>
+      <div class="hero-ornament-line"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ABOUT -->
+<section id="about" aria-labelledby="about-heading">
+  <div class="container">
+    <div class="about-grid">
+      <aside class="about-aside reveal">
+        <p class="section-label">About This Analysis</p>
+        <div class="about-quote" role="blockquote">
+          &#8220;Music is the universal language of grief &#8212; but every culture teaches us to grieve differently.&#8221;
+        </div>
+        <div class="about-legend">
+          <p style="margin-bottom:0.5rem;">Analysis Dimensions:</p>
+          <div class="about-legend-item"><span class="legend-dot" style="background:var(--mcr-color);"></span> The World Is Ugly &#8212; MCR</div>
+          <div class="about-legend-item"><span class="legend-dot" style="background:var(--yonezu-color);"></span> Lemon &#8212; Kenshi Yonezu</div>
+          <div class="about-legend-item"><span class="legend-dot" style="background:var(--amber);"></span> Shared Themes</div>
+          <div class="about-legend-item"><span class="legend-dot" style="background:var(--muted);"></span> Cultural Context</div>
+        </div>
+      </aside>
+      <div class="about-body reveal reveal-delay-2">
+        <h2 id="about-heading" class="section-title">Why These Two Songs?</h2>
+        <p>Across the Pacific and across genres, two artists chose to confront the world&#8217;s imperfection &#8212; and the weight of personal loss &#8212; through song. My Chemical Romance&#8217;s &#8220;The World Is Ugly,&#8221; recorded during the <em>The Black Parade</em> era but released posthumously, is a raw declaration of devotion against a backdrop of decay. Kenshi Yonezu&#8217;s &#8220;Lemon,&#8221; written after losing someone close, became Japan&#8217;s most-streamed song of all time.</p>
+        <p>What makes these songs remarkable is not just what they say, but how their respective cultural contexts shape their expression. MCR channels the American emo tradition &#8212; defiance, theatricality, love as a weapon against despair. Yonezu draws from Japanese aesthetics of <em>mono no aware</em> (the pathos of transience) and <em>wabi-sabi</em> &#8212; beauty found in impermanence and loss.</p>
+        <p>This analysis places both songs in conversation: examining their themes, symbols, emotional registers, and cultural roots to understand what it means to love something in an ugly world &#8212; whether you scream about it or weep quietly into the winter cold.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- IMAGE BANNER 1 -->
+<div class="image-banner" aria-hidden="true">
+  <img src="https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=1600&auto=format&fit=crop&q=80" alt="Atmospheric concert photography representing the emotional weight of both songs">
+  <div class="image-banner-overlay">
+    <div class="image-banner-text">
+      &#8220;But you are the only thing<br>
+      <span>that&#8217;s good in my world&#8221;</span>
+    </div>
+  </div>
+</div>
+
+<!-- GALLERY -->
+<section id="gallery" aria-labelledby="gallery-heading">
+  <div class="container-wide">
+    <div style="max-width:900px; margin:0 auto; padding:0 2rem;">
+      <p class="section-label reveal">The Songs</p>
+      <h2 id="gallery-heading" class="section-title reveal">Meet the Artists &amp; Their Work</h2>
+    </div>
+    <div class="gallery-grid" style="padding:0 2rem; max-width:1200px; margin:0 auto;">
+      <div class="song-card mcr reveal reveal-delay-1">
+        <div class="song-card-img">
+          <img src="https://images.unsplash.com/photo-1508700115892-45ecd05ae2ad?w=800&auto=format&fit=crop&q=80" alt="Dark dramatic stage lighting evoking My Chemical Romance's gothic emo aesthetic">
+        </div>
+        <div class="song-card-body">
+          <div class="song-card-bar"></div>
+          <p class="song-card-tag">Global North &middot; USA &middot; The Black Parade Era</p>
+          <p class="song-card-title">&#8220;The World Is Ugly&#8221;</p>
+          <p class="song-card-artist">My Chemical Romance</p>
+          <p class="song-card-desc">Written during the sessions for their landmark album, this song was kept in the vault for over a decade. A quiet storm of devotion and defiance, it speaks to a lover in a world too broken to trust &#8212; promising that despite everything external, one relationship remains real. Its intimacy contrasts sharply with MCR&#8217;s usually grand theatrical style, making it one of their most vulnerable pieces.</p>
+        </div>
+      </div>
+      <div class="song-card yonezu reveal reveal-delay-2">
+        <div class="song-card-img">
+          <img src="https://images.unsplash.com/photo-1557804506-669a67965ba0?w=800&auto=format&fit=crop&q=80" alt="Soft warm Japanese autumn light and lemon imagery representing Kenshi Yonezu's Lemon">
+        </div>
+        <div class="song-card-body">
+          <div class="song-card-bar"></div>
+          <p class="song-card-tag">Global South &middot; Japan &middot; 2018</p>
+          <p class="song-card-title">&#8220;Lemon&#8221; (&#12524;&#12514;&#12531;)</p>
+          <p class="song-card-artist">Kenshi Yonezu &#8212; Single / Unnatural OST</p>
+          <p class="song-card-desc">Written as the theme for the TV drama <em>Unnatural</em>, &#8220;Lemon&#8221; transformed into a deeply personal elegy after Yonezu lost someone dear to him during its creation. The song became a cultural phenomenon in Japan &#8212; intimate, bittersweet, and hauntingly melodic. The lemon functions as a central metaphor: tart, bright, fleeting &#8212; like memory itself.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- READER: ANALYSIS -->
+<section id="reader" aria-labelledby="reader-heading">
+  <div class="reader-header">
+    <div class="container">
+      <p class="section-label" style="color:rgba(245,240,232,0.45);">Deep Dive</p>
+      <h2 id="reader-heading" class="section-title" style="color:#f5f0e8;">Song Analysis</h2>
+      <nav class="reader-nav" role="tablist" aria-label="Song analysis tabs">
+        <button class="reader-tab active" role="tab" aria-selected="true" aria-controls="panel-mcr" id="tab-mcr" onclick="switchTab('mcr')">
+          The World Is Ugly
+        </button>
+        <button class="reader-tab" role="tab" aria-selected="false" aria-controls="panel-yonezu" id="tab-yonezu" onclick="switchTab('yonezu')">
+          Lemon (&#12524;&#12514;&#12531;)
+        </button>
+      </nav>
+    </div>
+  </div>
+
+  <div class="reader-body">
+    <div class="container">
+
+      <div class="parallel-toggle">
+        <span>Parallel View</span>
+        <button class="toggle-switch" id="parallel-toggle" aria-pressed="false" aria-label="Toggle parallel view" onclick="toggleParallel()">
+          <span class="toggle-knob" aria-hidden="true"></span>
+        </button>
+        <span>Side by Side</span>
+      </div>
+
+      <div class="parallel-grid" id="parallel-grid" aria-label="Side-by-side song analysis">
+        <div class="parallel-col">
+          <p class="parallel-col-label mcr-label">The World Is Ugly &#8212; MCR</p>
+          <p>At its core, this song is a <strong>love letter written at the end of the world</strong>. The ugliness of the world is not metaphorical &#8212; it is the setting, the given. What matters is what endures inside it. The emotional register is tender but defiant, as if love itself is an act of rebellion against despair.</p>
+          <p>Musically, the song strips away MCR&#8217;s usual bombast &#8212; no wall of sound, no theatrical grandeur. Just vulnerability. Gerard Way&#8217;s vocals carry a bruised sincerity, as if confessing something too precious for the stage. This restraint makes the declaration &#8212; <em>you are the only good thing</em> &#8212; feel earned.</p>
+          <p>The song operates on a simple but devastating premise: <strong>the world is not fixable</strong>. Love doesn&#8217;t fix it either. But love makes inhabiting it survivable. That is its message &#8212; not hope, but endurance through devotion.</p>
+        </div>
+        <div class="parallel-col">
+          <p class="parallel-col-label yonezu-label">Lemon (&#12524;&#12514;&#12531;) &#8212; Kenshi Yonezu</p>
+          <p>Where MCR insists on love against ugliness, Yonezu explores the <strong>absence left by loss</strong>. &#8220;Lemon&#8221; does not rage against the dying of the light &#8212; it sits quietly with the darkness, examining it. The lemon is a sensation memory: sharp, sudden, and overwhelming, the way grief ambushes you in ordinary moments.</p>
+          <p>Musically, the song builds from minimalist piano into lush orchestration &#8212; mirroring the way grief swells from quiet shock into a full emotional weight. Yonezu&#8217;s production is meticulous, layered with subtle textures that reward close listening.</p>
+          <p>The song&#8217;s central question is not <em>how do I go on?</em> but <em>what remains?</em> The answer: sensation, smell, the color yellow, the cold of winter. <strong>Grief as sensory archaeology</strong> &#8212; the body remembering what the mind cannot fully contain.</p>
+        </div>
+      </div>
+
+      <!-- MCR Analysis Panel -->
+      <div class="text-panel active" id="panel-mcr" role="tabpanel" aria-labelledby="tab-mcr">
+        <article class="text-content">
+          <h2>I. Themes and Emotional Core</h2>
+          <p>My Chemical Romance&#8217;s &#8220;The World Is Ugly&#8221; is, at its heart, a song about <span class="anno" tabindex="0" role="button" aria-describedby="tip-defiant-love">defiant love<span class="anno-badge" aria-hidden="true">1</span><span class="tooltip" id="tip-defiant-love" role="tooltip"><span class="tooltip-tag">Thematic Note</span><span class="tooltip-title">Defiant Love</span><span class="tooltip-body">A recurring MCR motif: love not as softness, but as weaponized tenderness &#8212; the one pure thing you protect in a corrupted world. Compare to &#8220;Famous Last Words&#8221; and &#8220;I Don&#8217;t Love You.&#8221;</span></span></span>. The world&#8217;s ugliness is accepted as a fixed reality &#8212; not something to fight, but something to survive. The emotional declaration that love is the only good thing in the world is both tender and devastating.</p>
+
+          <p>The song carries <span class="anno" tabindex="0" role="button" aria-describedby="tip-emo-tradition">the weight of the American emo tradition<span class="anno-badge" aria-hidden="true">2</span><span class="tooltip" id="tip-emo-tradition" role="tooltip"><span class="tooltip-tag">Cultural Context</span><span class="tooltip-title">American Emo Tradition</span><span class="tooltip-body">Emo emerged in the 1980s DC punk scene and evolved into a mainstream genre by the 2000s. Its hallmarks: confessional lyrics, emotional intensity, and the valorization of vulnerability in masculine expression &#8212; culturally significant in a country where men are expected to suppress emotion.</span></span></span>: raw emotional confession, the embrace of darkness as honesty, and the refusal to perform happiness. There&#8217;s no resolution, no promise that things get better &#8212; only the promise of presence within the mess.</p>
+
+          <h2>II. Storytelling and Symbolism</h2>
+          <p>The song&#8217;s most powerful choice is its <span class="anno" tabindex="0" role="button" aria-describedby="tip-unnamed">unnamed ugliness<span class="anno-badge" aria-hidden="true">3</span><span class="tooltip" id="tip-unnamed" role="tooltip"><span class="tooltip-tag">Literary Note</span><span class="tooltip-title">The Power of Unnamed Ugliness</span><span class="tooltip-body">MCR never specifies what makes the world ugly &#8212; war? grief? depression? The vagueness is intentional, allowing listeners to project their own specific ugliness onto the song. This universalizes the emotional experience.</span></span></span>. The world&#8217;s failures are never enumerated. The ugliness is a felt condition, ambient and total, allowing each listener to supply their own version of a broken world.</p>
+
+          <p>The <span class="anno" tabindex="0" role="button" aria-describedby="tip-you">directness of &#8220;you&#8221;<span class="anno-badge" aria-hidden="true">4</span><span class="tooltip" id="tip-you" role="tooltip"><span class="tooltip-tag">Narrative Device</span><span class="tooltip-title">Second-Person Address</span><span class="tooltip-body">By addressing the listener/subject directly as &#8220;you,&#8221; MCR collapses the distance between song and audience. It feels like a private declaration, not a performance &#8212; reinforcing the song&#8217;s intimacy despite its eventual public release.</span></span></span> &#8212; addressing the beloved directly &#8212; creates an unusual intimacy. The song doesn&#8217;t tell a story about love; it enacts it. We are positioned as the beloved, receiving this declaration.</p>
+
+          <h2>III. Cultural Perspective</h2>
+          <p>As a product of the Global North &#8212; specifically American suburban disillusionment in the post-9/11 era &#8212; &#8220;The World Is Ugly&#8221; reflects a specific cultural <span class="anno" tabindex="0" role="button" aria-describedby="tip-apocalypse">relationship with apocalypse<span class="anno-badge" aria-hidden="true">5</span><span class="tooltip" id="tip-apocalypse" role="tooltip"><span class="tooltip-tag">Cultural Context</span><span class="tooltip-title">American Apocalyptic Imagination</span><span class="tooltip-body">American culture has a long tradition of apocalyptic thinking &#8212; from Puritanical end-times theology to Cold War nuclear anxiety to post-9/11 security culture. MCR&#8217;s entire &#8220;Black Parade&#8221; era inhabits this tradition, using death and decay as its primary aesthetic vocabulary.</span></span></span>. The MCR worldview is theatrical in its nihilism &#8212; it aestheticizes darkness, turns it into costume and stage set. This is distinctly Western: the belief that suffering should be witnessed, amplified, made spectacular.</p>
+        </article>
+      </div>
+
+      <!-- Yonezu Analysis Panel -->
+      <div class="text-panel" id="panel-yonezu" role="tabpanel" aria-labelledby="tab-yonezu">
+        <article class="text-content">
+          <h2>I. Themes and Emotional Core</h2>
+          <p>Kenshi Yonezu&#8217;s &#8220;Lemon&#8221; is a meditation on <span class="anno" tabindex="0" role="button" aria-describedby="tip-grief-sensory">grief as sensory experience<span class="anno-badge" aria-hidden="true">1</span><span class="tooltip" id="tip-grief-sensory" role="tooltip"><span class="tooltip-tag">Thematic Note</span><span class="tooltip-title">Grief as Sensation</span><span class="tooltip-body">Yonezu anchors the song&#8217;s emotion in physical sensation rather than abstract declaration. The lemon&#8217;s sharpness, the winter cold, the scent of memory &#8212; these are grief&#8217;s vehicles. This aligns with Japanese literary traditions that privilege indirect, sensory-based emotional expression.</span></span></span>. Unlike MCR&#8217;s direct declarations, Yonezu communicates through images: the sharp bitterness of lemon, the cold of winter, a yellow that once had no name. The song operates in the Japanese aesthetic mode of <em>mono no aware</em> &#8212; a bittersweet awareness of transience &#8212; where beauty and loss are inseparable.</p>
+
+          <p>The song was written during the production of TV drama <em>Unnatural</em>, but gained profound personal significance when Yonezu lost someone close to him during this period. This biographical context deepens the song&#8217;s <span class="anno" tabindex="0" role="button" aria-describedby="tip-grief-layers">layers of grief<span class="anno-badge" aria-hidden="true">2</span><span class="tooltip" id="tip-grief-layers" role="tooltip"><span class="tooltip-tag">Biographical Context</span><span class="tooltip-title">Grief Made Personal</span><span class="tooltip-body">Yonezu has acknowledged that a real loss occurred during the song&#8217;s creation, though he has chosen to maintain privacy about its specifics. This lends the song&#8217;s imagery a biographical weight that listeners can feel without knowing the details.</span></span></span>: the official theme of a drama about unexplained deaths, and simultaneously a private elegy. The public and the intimate collapse into each other.</p>
+
+          <h2>II. Symbolism: The Lemon</h2>
+          <p>The lemon is one of Japanese pop music&#8217;s most evocative recent symbols. In &#8220;Lemon,&#8221; it functions on multiple levels: as a <span class="anno" tabindex="0" role="button" aria-describedby="tip-lemon-symbol">sensory trigger of memory<span class="anno-badge" aria-hidden="true">3</span><span class="tooltip" id="tip-lemon-symbol" role="tooltip"><span class="tooltip-tag">Symbolism</span><span class="tooltip-title">The Lemon as Memory Object</span><span class="tooltip-body">Lemons appear throughout Japanese literature and culture as symbols of brightness, transience, and bittersweet emotion. In Motojiro Kajii&#8217;s 1925 short story &#8220;The Lemon,&#8221; the fruit serves as an object of strange, intense fascination &#8212; a classic of Japanese literary modernism. Yonezu&#8217;s lemon inherits this tradition.</span></span></span>, as the sharpness that grief shares with citrus &#8212; sudden, overwhelming, involuntary &#8212; and as a color-memory: the lemon-colored star suggesting the person&#8217;s brightness, now observable only from an impossible distance.</p>
+
+          <p>The <span class="anno" tabindex="0" role="button" aria-describedby="tip-winter">winter imagery<span class="anno-badge" aria-hidden="true">4</span><span class="tooltip" id="tip-winter" role="tooltip"><span class="tooltip-tag">Seasonal Symbolism</span><span class="tooltip-title">Fuyu (Winter) as Grief&#8217;s Season</span><span class="tooltip-body">In Japanese aesthetics, winter is the season of endings and quiet endurance. Unlike Western winter (Christmas warmth, Romantic bleakness), Japanese winter carries the specific quality of something beautiful being stripped away. Ideal for a song about aftermath.</span></span></span> throughout the song reinforces this: winter in Japan carries specific aesthetic resonances of austerity and beautiful bareness. The cold is not hostile but clear &#8212; grief not as chaos but as a crystalline, exact pain.</p>
+
+          <h2>III. Cultural Perspective</h2>
+          <p>As a product of Japanese popular culture, &#8220;Lemon&#8221; reflects a radically different <span class="anno" tabindex="0" role="button" aria-describedby="tip-japanese-grief">cultural grammar of grief<span class="anno-badge" aria-hidden="true">5</span><span class="tooltip" id="tip-japanese-grief" role="tooltip"><span class="tooltip-tag">Cultural Context</span><span class="tooltip-title">Japanese Grief Expression</span><span class="tooltip-body">Japanese cultural norms around grief emphasize restraint, indirect expression, and communal silence. Public weeping is rare; grief is internalized, processed privately. Songs like &#8220;Lemon&#8221; provide a sanctioned space for emotional release &#8212; the listener can weep so the grieving person does not have to do so publicly.</span></span></span>. Where MCR performs grief outwardly &#8212; with costume, declaration, theatrics &#8212; Yonezu turns grief inward. The emotion is communicated through implication and imagery, trusting the listener to feel what cannot be directly stated. This is quintessentially Japanese: <em>ma</em> (negative space) as a compositional principle, meaning made in what is omitted.</p>
+
+          <p>The song&#8217;s enormous success in Japan speaks to a cultural need: a space where collective grief can be experienced in private, where millions of people can weep alone together. &#8220;Lemon&#8221; became, in essence, a national elegy.</p>
+        </article>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- LYRICS TRANSLATION SECTION -->
+<section id="lyrics-section" aria-labelledby="lyrics-heading">
+  <div class="container">
+    <p class="section-label reveal">Lyrics &amp; Translation</p>
+    <h2 id="lyrics-heading" class="section-title reveal">Original Lyrics &amp; Tagalog Translation</h2>
+    <p class="reveal" style="font-size:1.1rem; color:var(--muted); max-width:620px; margin-bottom:2.5rem;">Explore the original lyrics, read their Tagalog translations, and hover over highlighted lines to uncover deeper meanings, symbolism, and emotional layers.</p>
+
+    <div class="lyrics-header-area reveal">
+      <div class="lyrics-song-tabs" role="tablist">
+        <button class="lyrics-song-tab mcr-tab active" id="lsong-mcr" onclick="switchLyricsSong('mcr')" role="tab" aria-selected="true">The World Is Ugly</button>
+        <button class="lyrics-song-tab yonezu-tab" id="lsong-yonezu" onclick="switchLyricsSong('yonezu')" role="tab" aria-selected="false">Lemon (&#12524;&#12514;&#12531;)</button>
+        <button class="lyrics-song-tab compare-tab" id="lsong-compare" onclick="switchLyricsSong('compare')" role="tab" aria-selected="false">Side by Side</button>
+      </div>
+
+      <div class="lyrics-view-tabs" id="lyrics-view-tabs">
+        <button class="lyrics-view-tab active" onclick="switchLyricsView('original')" data-view="original">Original</button>
+        <button class="lyrics-view-tab" onclick="switchLyricsView('tagalog')" data-view="tagalog">Tagalog</button>
+      </div>
+
+      <div class="translation-note" id="lyrics-note">Hover over highlighted lines for analysis &amp; annotations</div>
+    </div>
+
+    <div class="lyrics-content-area">
+
+      <!-- MCR ORIGINAL -->
+      <div class="lyrics-panel active" id="lp-mcr-original">
+        <div class="lyrics-block">
+          <p class="lyrics-section-label">[Verse 1]</p>
+          <div class="lyrics-stanza">
+            <span class="lyrics-line has-annotation" tabindex="0">These are the eyes and the lies of the taken
+              <span class="lyrics-annotation-popup"><span class="lyrics-annotation-label">&#9888; Opening Imagery</span>The song opens by naming &#8220;the taken&#8221; &#8212; those consumed by fear and deception. &#8220;Eyes and lies&#8221; pairs sight with falsehood, suggesting a world of surface appearances hiding darker truths. We are introduced to an enemy defined not by violence, but by emotional occupation.</span>
+            </span>
+            <span class="lyrics-line has-annotation" tabindex="0">These are their hearts but their hearts don&#8217;t beat like ours
+              <span class="lyrics-annotation-popup"><span class="lyrics-annotation-label">&#128148; Us vs. Them</span>A binary is drawn: two kinds of hearts. The &#8220;taken&#8221; are alive but emptied &#8212; hearts that function but don&#8217;t feel. This sets up the song&#8217;s central argument: authentic feeling is rare, and therefore precious.</span>
+            </span>
+            <span class="lyrics-line has-annotation" tabindex="0">They burn &#8216;cause they are all afraid
+              <span class="lyrics-annotation-popup"><span class="lyrics-annotation-label">&#128293; Fear as Combustion</span>Fear manifests as burning &#8212; not warmth, not light, but destruction from within. The &#8220;taken&#8221; are consumed by their own terror. MCR uses fire as a metaphor for self-destruction driven by emotional cowardice.</span>
+            </span>
+            <span class="lyrics-line has-annotation" tabindex="0">For every one of us, there&#8217;s an army of them
+              <span class="lyrics-annotation-popup"><span class="lyrics-annotation-label">&#11044; Outnumbered</span>The arithmetic of despair &#8212; those who feel genuinely are vastly outnumbered. But the song refuses to frame this as defeat. Minority status among the emotionally honest is recast as distinction, not weakness.</span>
+            </span>
+            <span class="lyrics-line has-annotation" tabindex="0">But you&#8217;ll never fight alone
+              <span class="lyrics-annotation-popup"><span class="lyrics-annotation-label">&#129296; The Promise</span>The turn. After establishing the overwhelming odds, MCR offers the one counter: presence. Not victory, not escape &#8212; but companionship in the struggle. This is the emotional heart of the song&#8217;s first movement.</span>
+            </span>
+            <span class="lyrics-line">&#8216;Cause I wanted you to know</span>
+          </div>
+          <p class="lyrics-section-label">[Chorus]</p>
+          <div class="lyrics-stanza">
+            <span class="lyrics-line has-annotation" tabindex="0">That the world is ugly
+              <span class="lyrics-annotation-popup"><span class="lyrics-annotation-label">&#128273; Central Declaration</span>The thesis &#8212; stated plainly, without hedging. The world&#8217;s ugliness is accepted as fixed reality, not a problem to solve. This directness is distinctly American in its emotional bluntness: name the thing, then work from there.</span>
+            </span>
+            <span class="lyrics-line has-annotation" tabindex="0">But you&#8217;re beautiful to me
+              <span class="lyrics-annotation-popup"><span class="lyrics-annotation-label">&#128155; Counter-Beauty</span>&#8220;To me&#8221; is crucial &#8212; this is not a universal claim but a personal one. Beauty here is relational, not objective. The beloved&#8217;s worth is located in the speaker&#8217;s perception, making love an act of will and attention.</span>
+            </span>
+            <span class="lyrics-line">Well are you thinking of me now (now)</span>
+          </div>
+          <p class="lyrics-section-label">[Verse 2]</p>
+          <div class="lyrics-stanza">
+            <span class="lyrics-line has-annotation" tabindex="0">These are the nights and the lights that we fade in
+              <span class="lyrics-annotation-popup"><span class="lyrics-annotation-label">&#127769; Temporal Shift</span>From &#8220;eyes&#8221; to &#8220;nights&#8221; &#8212; the song moves into a more interior, nocturnal space. &#8220;Fade in&#8221; suggests gradual disappearance, or perhaps emergence: nights as both dissolution and arrival. Ambiguity is key.</span>
+            </span>
+            <span class="lyrics-line has-annotation" tabindex="0">These are the words but the words aren&#8217;t coming out
+              <span class="lyrics-annotation-popup"><span class="lyrics-annotation-label">&#128172; The Failure of Language</span>The song acknowledges what it is trying to do &#8212; and admits it may fail. Words exist but can&#8217;t be spoken. This is the emo tradition&#8217;s central tension: the desperate need to articulate feeling and the inadequacy of language to hold it.</span>
+            </span>
+            <span class="lyrics-line has-annotation" tabindex="0">They burn &#8216;cause they are hard to say
+              <span class="lyrics-annotation-popup"><span class="lyrics-annotation-label">&#128293; Burning Words</span>The burning motif returns &#8212; now applied to unspoken words. Suppressed emotion as combustion. The words that can&#8217;t be said consume the speaker from within, mirroring the &#8220;taken&#8221; who burn from fear. Vulnerability and cowardice share the same fire.</span>
+            </span>
+            <span class="lyrics-line has-annotation" tabindex="0">For every failing sun, there&#8217;s a morning after
+              <span class="lyrics-annotation-popup"><span class="lyrics-annotation-label">&#9728; Cyclical Hope</span>The one moment of qualified optimism in the song &#8212; and even here, the sun is &#8220;failing.&#8221; MCR doesn&#8217;t promise a beautiful sunrise, only that morning comes. Survival, not triumph. The day continues; that is enough.</span>
+            </span>
+            <span class="lyrics-line has-annotation" tabindex="0">Though I&#8217;m empty when you go
+              <span class="lyrics-annotation-popup"><span class="lyrics-annotation-label">&#128148; Dependency Admitted</span>The speaker reveals their vulnerability: without the beloved, they are empty. This is not romanticized co-dependency but honest testimony. Love as the thing that fills absence &#8212; and absence as the default condition.</span>
+            </span>
+            <span class="lyrics-line">I just wanted you to know</span>
+          </div>
+          <p class="lyrics-section-label">[Chorus]</p>
+          <div class="lyrics-stanza">
+            <span class="lyrics-line">That the world is ugly</span>
+            <span class="lyrics-line">But you&#8217;re beautiful to me</span>
+            <span class="lyrics-line has-annotation" tabindex="0">Are you thinking of me
+              <span class="lyrics-annotation-popup"><span class="lyrics-annotation-label">&#128269; Reciprocity</span>The question recurs &#8212; the speaker needs to know if the feeling is shared. Not demanding, but genuinely uncertain. Love here is not possessive but hopeful, reaching across distance for confirmation it may not receive.</span>
+            </span>
+            <span class="lyrics-line">Like I&#8217;m thinking of you</span>
+            <span class="lyrics-line has-annotation" tabindex="0">I would say I&#8217;m sorry, though
+              <span class="lyrics-annotation-popup"><span class="lyrics-annotation-label">&#9888; Apology Without Cause</span>An apology for what? For leaving? For feeling? For the inadequacy of the song itself? MCR leaves the object of apology unnamed, giving each listener space to assign meaning. The impulse to apologize for love is a distinctly emo emotional signature.</span>
+            </span>
+            <span class="lyrics-line">Though I really need to go</span>
+            <span class="lyrics-line">I just wanted you to know</span>
+          </div>
+          <p class="lyrics-section-label">[Bridge]</p>
+          <div class="lyrics-stanza">
+            <span class="lyrics-line has-annotation" tabindex="0">I wanted you to know
+              <span class="lyrics-annotation-popup"><span class="lyrics-annotation-label">&#128172; Repetition as Urgency</span>The phrase &#8220;I wanted you to know&#8221; accumulates through repetition into something desperate. What began as a statement becomes a plea &#8212; the speaker insisting that knowledge, not action, is what love requires here. To be known is enough.</span>
+            </span>
+            <span class="lyrics-line">I wanted you to know</span>
+            <span class="lyrics-line has-annotation" tabindex="0">I&#8217;m thinking of you every night, every day
+              <span class="lyrics-annotation-popup"><span class="lyrics-annotation-label">&#9203; Total Temporal Devotion</span>&#8220;Every night, every day&#8221; &#8212; devotion that fills all time, leaves no gap. The beloved occupies the complete temporal experience of the speaker. This is love as a constant, not an event &#8212; ambient rather than occasional.</span>
+            </span>
+          </div>
+          <p class="lyrics-section-label">[Verse 3]</p>
+          <div class="lyrics-stanza">
+            <span class="lyrics-line">These are the eyes and the lies of the taken</span>
+            <span class="lyrics-line">These are their hearts but their hearts don&#8217;t beat like ours</span>
+            <span class="lyrics-line">They burn &#8216;cause they are all afraid</span>
+            <span class="lyrics-line has-annotation" tabindex="0">When mine beats twice as hard
+              <span class="lyrics-annotation-popup"><span class="lyrics-annotation-label">&#128148; The Counter-Heart</span>The closing revision: not just &#8220;our hearts beat differently&#8221; but specifically &#8220;mine beats twice as hard.&#8221; Intensity as difference. The speaker&#8217;s capacity to feel is not merely distinct from the taken &#8212; it is amplified, excessive, overwhelming. Love as physiological excess.</span>
+            </span>
+          </div>
+          <p class="lyrics-section-label">[Chorus]</p>
+          <div class="lyrics-stanza">
+            <span class="lyrics-line">&#8216;Cause the world is ugly</span>
+            <span class="lyrics-line">But you&#8217;re beautiful to me</span>
+            <span class="lyrics-line">Are you thinking of me</span>
+            <span class="lyrics-line">Like I&#8217;m thinking of you</span>
+            <span class="lyrics-line">I would say I&#8217;m sorry, though</span>
+            <span class="lyrics-line">Though I really need to go</span>
+            <span class="lyrics-line has-annotation" tabindex="0">I just wanted you to know
+              <span class="lyrics-annotation-popup"><span class="lyrics-annotation-label">&#128148; Ultimate Vulnerability</span>The rawest delivery of the refrain. &#8220;Just&#8221; strips the statement to its minimum &#8212; no grand gesture, no performance. Only the need for the other person to carry this knowledge. Love reduced to its irreducible act: being known.</span>
+            </span>
+            <span class="lyrics-line">That the world is ugly (I just wanted you to know)</span>
+            <span class="lyrics-line">But you&#8217;re beautiful to me (I just wanted you to know)</span>
+            <span class="lyrics-line">Are you thinking of me</span>
+          </div>
+          <p class="lyrics-section-label">[Outro]</p>
+          <div class="lyrics-stanza">
+            <span class="lyrics-line has-annotation" tabindex="0">Stop your crying, helpless feeling
+              <span class="lyrics-annotation-popup"><span class="lyrics-annotation-label">&#127775; The Final Turn</span>The song&#8217;s closing lines abandon the speaker&#8217;s own voice for a direct address to the beloved&#8217;s pain. The shift from declaration to instruction marks the final emotional movement: from &#8220;I love you&#8221; to &#8220;here is what to do with that love.&#8221; Active care replacing passive feeling.</span>
+            </span>
+            <span class="lyrics-line">Dry your eyes and start believing</span>
+            <span class="lyrics-line has-annotation" tabindex="0">There&#8217;s one thing they&#8217;ll never take from you
+              <span class="lyrics-annotation-popup"><span class="lyrics-annotation-label">&#11044; The Unarticulated Thing</span>The song ends without naming what cannot be taken. The ambiguity is deliberate &#8212; love? identity? memory? soul? Each listener completes the line. The &#8220;taken&#8221; who opened the song cannot take this final unnamed thing. The world remains ugly; the unnamed thing remains.</span>
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- MCR TAGALOG -->
+      <div class="lyrics-panel" id="lp-mcr-tagalog">
+        <div class="lyrics-block">
+          <p class="lyrics-section-label">[Verse 1]</p>
+          <div class="lyrics-stanza">
+            <span class="lyrics-line">Ito na ang mga mata at mga bula ng kinuha</span>
+            <span class="lyrics-line">Ito ang mga pusong di tumitibok tulad ng atin</span>
+            <span class="lyrics-line">Sila&#8217;y nasusunog sa sarili nilang takot</span>
+            <span class="lyrics-line">Para sa isa sa atin, Isang buong hukbo sila</span>
+            <span class="lyrics-line">Pero hindi ka mag-iisa</span>
+            <span class="lyrics-line">Gusto ko&#8217;ng malaman mo</span>
+          </div>
+          <p class="lyrics-section-label">[Chorus]</p>
+          <div class="lyrics-stanza">
+            <span class="lyrics-line">Na peligroso ang mundo</span>
+            <span class="lyrics-line">Pero ang ganda mo sakin</span>
+            <span class="lyrics-line">Iniisip mo ba ako ngayon</span>
+          </div>
+          <p class="lyrics-section-label">[Verse 2]</p>
+          <div class="lyrics-stanza">
+            <span class="lyrics-line">Ito ang mga gabi at mga ilaw na kumukupas tayo</span>
+            <span class="lyrics-line">Ito ang mga salita, salita na di makalabas</span>
+            <span class="lyrics-line">Nasusunog dahil mahirap sabihin</span>
+            <span class="lyrics-line">Sa bawat bigong araw, may umaga pagkatapos</span>
+            <span class="lyrics-line">Pag wala ka wala naring saysay</span>
+            <span class="lyrics-line">Gusto ko lang malaman mo</span>
+          </div>
+          <p class="lyrics-section-label">[Chorus]</p>
+          <div class="lyrics-stanza">
+            <span class="lyrics-line">Na peligroso ang mundo</span>
+            <span class="lyrics-line">Pero ang ganda mo sakin</span>
+            <span class="lyrics-line">Iniisip mo ba ako</span>
+            <span class="lyrics-line">Tulad ng pag-iisip ko sa iyo</span>
+            <span class="lyrics-line">Gusto ko mang mag patawad</span>
+            <span class="lyrics-line">Bagaman, dapat nang lumisan</span>
+            <span class="lyrics-line">Gusto ko lang malaman mo</span>
+          </div>
+          <p class="lyrics-section-label">[Bridge]</p>
+          <div class="lyrics-stanza">
+            <span class="lyrics-line">Gusto ko&#8217;ng malaman mo</span>
+            <span class="lyrics-line">Gusto ko&#8217;ng malaman mo</span>
+            <span class="lyrics-line">Ikaw ang iniisip ko</span>
+            <span class="lyrics-line">Bawat gabi at bawat araw</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- YONEZU ORIGINAL -->
+      <div class="lyrics-panel" id="lp-yonezu-original">
+        <div class="lyrics-block">
+
+          <p class="lyrics-section-label">[Intro]</p>
+          <div class="lyrics-stanza">
+            <span class="lyrics-line has-annotation" tabindex="0">How good it would have been if this were all just a dream
+              <span class="lyrics-annotation-popup"><span class="lyrics-annotation-label">&#127819; Opening in the Conditional</span>The song begins not in the present of grief, but in a wish that grief weren&#8217;t real. This hypothetical opening is distinctly Japanese in emotional register &#8212; entering through the &#8220;if only&#8221; rather than a direct declaration. The subjunctive holds the loss at a slight distance, as if naming it directly would make it final.</span>
+            </span>
+            <span class="lyrics-line has-annotation" tabindex="0">Even now, I still dream of you
+              <span class="lyrics-annotation-popup"><span class="lyrics-annotation-label">&#9203; Persistence of Memory</span>&#8220;Even now&#8221; recurs throughout the song as a temporal anchor &#8212; the present moment defined entirely by its relationship to the absent person. Time hasn&#8217;t moved the speaker forward; it has only made the distance more visible.</span>
+            </span>
+            <span class="lyrics-line has-annotation" tabindex="0">Like I&#8217;m going home to get something I&#8217;ve forgotten
+              <span class="lyrics-annotation-popup"><span class="lyrics-annotation-label">&#128214; The Domestic Metaphor</span>Memory as the act of returning home for a forgotten object &#8212; ordinary, habitual, almost automatic. Grief here is not dramatic; it is mundane and recurring. You go back not by choice but by reflex. This is one of the most precise images of involuntary memory in contemporary Japanese songwriting.</span>
+            </span>
+            <span class="lyrics-line">I dust off my old, worn memories</span>
+          </div>
+
+          <p class="lyrics-section-label">[Verse 1]</p>
+          <div class="lyrics-stanza">
+            <span class="lyrics-line has-annotation" tabindex="0">The last thing you taught me
+              <span class="lyrics-annotation-popup"><span class="lyrics-annotation-label">&#128161; Knowledge Through Loss</span>The beloved is framed as a teacher &#8212; and the lesson only becomes legible after they are gone. This is retrospective understanding: you couldn&#8217;t have known what they were giving you while they were giving it. Loss is also, paradoxically, revelation.</span>
+            </span>
+            <span class="lyrics-line has-annotation" tabindex="0">Is that there are types of happiness that don&#8217;t come back
+              <span class="lyrics-annotation-popup"><span class="lyrics-annotation-label">&#128148; Irreversibility</span>One of the song&#8217;s most devastating lines &#8212; not that happiness is gone, but that certain kinds of happiness are structurally unrepeatable. Joy tied to a specific person, a specific time, a specific way of being alive together. Once those conditions are gone, the happiness they enabled is gone with them.</span>
+            </span>
+            <span class="lyrics-line has-annotation" tabindex="0">The dark past I kept hidden and unsaid
+              <span class="lyrics-annotation-popup"><span class="lyrics-annotation-label">&#11044; The Hidden Self</span>Yonezu has spoken publicly about difficult periods in his life he kept concealed &#8212; this line draws on that autobiographical layer. The beloved is the person who made the speaker&#8217;s concealed darkness safe to acknowledge. Love as the condition that allows self-disclosure.</span>
+            </span>
+            <span class="lyrics-line has-annotation" tabindex="0">Would have remained forever dark, if I hadn&#8217;t met you
+              <span class="lyrics-annotation-popup"><span class="lyrics-annotation-label">&#127775; The Counterfactual Gift</span>The second conditional in the song. Without this person, the speaker&#8217;s past would have stayed locked in shadow. Meeting them was not just joy &#8212; it was the condition of the speaker&#8217;s own self-knowledge. Love as the precondition for knowing yourself.</span>
+            </span>
+          </div>
+
+          <p class="lyrics-section-label">[Pre-Chorus]</p>
+          <div class="lyrics-stanza">
+            <span class="lyrics-line has-annotation" tabindex="0">I know there&#8217;s no possible way
+              <span class="lyrics-annotation-popup"><span class="lyrics-annotation-label">&#9888; Absolute Certainty</span>The pre-chorus arrives with the song&#8217;s only moment of certainty &#8212; but it is certainty about pain, not about love. The speaker knows something irrefutably. This epistemic confidence makes the line land with unusual weight in a song otherwise full of longing and uncertainty.</span>
+            </span>
+            <span class="lyrics-line has-annotation" tabindex="0">I could ever be hurt any more than this
+              <span class="lyrics-annotation-popup"><span class="lyrics-annotation-label">&#128293; The Outer Limit of Pain</span>Grief named as the maximum possible hurt &#8212; not hyperbole, but an honest accounting. The speaker isn&#8217;t dramatising; they are measuring. This is the furthest point from which the song now speaks. Everything that follows is sung from this outer edge.</span>
+            </span>
+          </div>
+
+          <p class="lyrics-section-label">[Chorus]</p>
+          <div class="lyrics-stanza">
+            <span class="lyrics-line has-annotation" tabindex="0">Even the sadness of those days, even the pain of those days
+              <span class="lyrics-annotation-popup"><span class="lyrics-annotation-label">&#127819; Retrospective Love</span>The chorus reframes suffering as something that was also loved &#8212; not despite but including its difficulty. This is not masochism but the recognition that shared pain is a form of intimacy. The bad days, too, belonged to them together.</span>
+            </span>
+            <span class="lyrics-line has-annotation" tabindex="0">I loved every bit of it, with you by my side
+              <span class="lyrics-annotation-popup"><span class="lyrics-annotation-label">&#10084; Total Acceptance</span>&#8220;Every bit&#8221; refuses to edit. The speaker doesn&#8217;t mourn the good times and exempt the bad &#8212; they loved all of it, because all of it was shared. This is love understood as presence across the full range of experience, not only in the pleasant parts.</span>
+            </span>
+            <span class="lyrics-line has-annotation" tabindex="0">In my heart, never coming out, is the bitter smell of lemon
+              <span class="lyrics-annotation-popup"><span class="lyrics-annotation-label">&#127819; The Central Symbol</span>The lemon &#8212; bitter, sharp, olfactory &#8212; is grief&#8217;s sensory embodiment. Smell is the sense most tightly linked to involuntary memory. Yonezu chooses it deliberately: grief you cannot choose to stop encountering. The bitterness is never expelled; it stays &#8220;in my heart, never coming out.&#8221;</span>
+            </span>
+            <span class="lyrics-line has-annotation" tabindex="0">I can&#8217;t go home until the rain lets up
+              <span class="lyrics-annotation-popup"><span class="lyrics-annotation-label">&#127783; Suspended Return</span>&#8220;Home&#8221; appears throughout the song &#8212; the domestic space associated with the beloved&#8217;s presence. The rain that prevents return is grief itself: an external condition that makes homecoming impossible until it passes. But the rain doesn&#8217;t pass. That is the song&#8217;s quiet tragedy.</span>
+            </span>
+            <span class="lyrics-line has-annotation" tabindex="0">And even now, you&#8217;re my light
+              <span class="lyrics-annotation-popup"><span class="lyrics-annotation-label">&#127775; Enduring Illumination</span>The refrain line &#8212; the emotional north star of the song. &#8220;Even now&#8221; marks the tension between past and present: the beloved is gone but functions, still, as light. The present tense is the song&#8217;s most radical grammatical choice. Not &#8220;you were my light&#8221; &#8212; &#8220;you are.&#8221;</span>
+            </span>
+          </div>
+
+          <p class="lyrics-section-label">[Verse 2]</p>
+          <div class="lyrics-stanza">
+            <span class="lyrics-line has-annotation" tabindex="0">In the darkness, I traced your back
+              <span class="lyrics-annotation-popup"><span class="lyrics-annotation-label">&#128168; Touch as Memory</span>A private, physical memory &#8212; one body navigating another in darkness. The specificity makes it intimate without being explicit. In Japanese aesthetic tradition, the outline of a person &#8212; their silhouette, their contour &#8212; carries as much emotional weight as their face.</span>
+            </span>
+            <span class="lyrics-line has-annotation" tabindex="0">I remember its outline vividly
+              <span class="lyrics-annotation-popup"><span class="lyrics-annotation-label">&#128269; Selective Clarity</span>Memory is not total but targeted. The outline &#8212; not the full image &#8212; is what remains with perfect clarity. Grief often preserves specific details with strange sharpness while blurring the larger picture. Yonezu captures this with painful accuracy.</span>
+            </span>
+            <span class="lyrics-line has-annotation" tabindex="0">Each time I encounter something I can&#8217;t fully accept
+              <span class="lyrics-annotation-popup"><span class="lyrics-annotation-label">&#9888; Triggered Grief</span>Loss doesn&#8217;t arrive on a schedule. It is triggered by the unbearable &#8212; by moments when reality exceeds what can be processed. The song names this experience without romanticising it: grief as a recurring response to the limits of acceptance.</span>
+            </span>
+            <span class="lyrics-line">Nothing wells up but my tears</span>
+          </div>
+
+          <p class="lyrics-section-label">[Chorus]</p>
+          <div class="lyrics-stanza">
+            <span class="lyrics-line has-annotation" tabindex="0">What were you doing? What were you looking at?
+              <span class="lyrics-annotation-popup"><span class="lyrics-annotation-label">&#128172; Questions Without Answers</span>The second chorus shifts from statement to question &#8212; the speaker reaching toward the absent person. These are questions that cannot be answered now. Unanswerable questions are a form of address; asking them is a way of speaking to someone who can no longer respond.</span>
+            </span>
+            <span class="lyrics-line">Your face turned to the side, expression unknown</span>
+            <span class="lyrics-line has-annotation" tabindex="0">If you&#8217;re somewhere now, just the way I am
+              <span class="lyrics-annotation-popup"><span class="lyrics-annotation-label">&#128148; Mirrored Loneliness</span>The speaker imagines the beloved as also lost, also crying, also alone. Not confirmation of death &#8212; but an act of imaginative empathy across whatever distance separates them. Love persists in the form of imagining the other&#8217;s inner state, even when unknowable.</span>
+            </span>
+            <span class="lyrics-line">Trapped in loneliness, suffering and crying</span>
+            <span class="lyrics-line has-annotation" tabindex="0">Somehow, please, just forget about me
+              <span class="lyrics-annotation-popup"><span class="lyrics-annotation-label">&#127819; Selfless Release</span>The song&#8217;s most striking reversal: the speaker asks to be forgotten, not remembered. This is love expressed as release &#8212; wishing the beloved freedom from grief even if that freedom means erasing the speaker. Devotion that cancels itself for the other&#8217;s sake.</span>
+            </span>
+            <span class="lyrics-line has-annotation" tabindex="0">I wish for it so strongly, with all my heart
+              <span class="lyrics-annotation-popup"><span class="lyrics-annotation-label">&#9203; The Sincerity of Renunciation</span>The intensity of this wish &#8212; &#8220;so strongly, with all my heart&#8221; &#8212; reveals that renunciation is not easy or passive. It costs the speaker something immense to mean it. This is the emotional paradox at the heart of the song: love expressed as the wish to be unloved in return.</span>
+            </span>
+            <span class="lyrics-line">That even now, you&#8217;re my light</span>
+          </div>
+
+          <p class="lyrics-section-label">[Bridge]</p>
+          <div class="lyrics-stanza">
+            <span class="lyrics-line has-annotation" tabindex="0">Since then, when I think of you
+              <span class="lyrics-annotation-popup"><span class="lyrics-annotation-label">&#8987; The Before and After</span>&#8220;Since then&#8221; &#8212; the song locates a rupture in time. Before, and after. The bridge marks the speaker stepping fully into that rupture, examining what the loss revealed about the love they had.</span>
+            </span>
+            <span class="lyrics-line has-annotation" tabindex="0">Someone I loved more than I ever thought
+              <span class="lyrics-annotation-popup"><span class="lyrics-annotation-label">&#128148; Love as Discovery</span>Love wasn&#8217;t fully known until its object was gone. The depth of feeling only becomes legible in absence. This is a common grief experience &#8212; and Yonezu makes it personal and precise: not &#8220;I loved you so much&#8221; but &#8220;I loved you more than I even knew I was capable of.&#8221;</span>
+            </span>
+            <span class="lyrics-line has-annotation" tabindex="0">My breath stops
+              <span class="lyrics-annotation-popup"><span class="lyrics-annotation-label">&#128293; Physiological Grief</span>The body responds before the mind can formulate language. Memory of the beloved produces a physical interruption &#8212; breath, the most basic process, halted. Love and grief both operate below consciousness, in the body&#8217;s automatic systems.</span>
+            </span>
+            <span class="lyrics-line has-annotation" tabindex="0">Even though you were by my side
+              <span class="lyrics-annotation-popup"><span class="lyrics-annotation-label">&#128168; Presence Remembered</span>The bridge holds two times simultaneously &#8212; the past when they were together, and the present when they are not. &#8220;By my side&#8221; is the physical fact that is now impossible. The song grieves not just the person but the specific arrangement of two bodies in space.</span>
+            </span>
+            <span class="lyrics-line has-annotation" tabindex="0">It&#8217;s almost like a lie
+              <span class="lyrics-annotation-popup"><span class="lyrics-annotation-label">&#11044; The Unreality of Memory</span>Memory of happiness made unreal by loss. The good times begin to feel like fabrication &#8212; not because they weren&#8217;t real, but because their reality is now inaccessible. Grief can make the past feel invented. Yonezu names this disorientation with precision.</span>
+            </span>
+            <span class="lyrics-line has-annotation" tabindex="0">But I&#8217;ll never forget it
+              <span class="lyrics-annotation-popup"><span class="lyrics-annotation-label">&#127819; Refusal of Forgetting</span>The bridge arrives at its core commitment: against forgetting. Despite the pain, despite the unreality, the speaker refuses to let the memory dissolve. This is the bridge&#8217;s answer to the second chorus &#8212; which asked the beloved to forget. The speaker cannot offer themselves the same release.</span>
+            </span>
+            <span class="lyrics-line has-annotation" tabindex="0">That&#8217;s the only thing I know for sure
+              <span class="lyrics-annotation-popup"><span class="lyrics-annotation-label">&#10003; The Single Certainty</span>The song began in uncertainty &#8212; &#8220;if only this were a dream.&#8221; The bridge ends with the only certainty available: that the memory will not be relinquished. Not certainty about the afterlife, not about meaning &#8212; only about the speaker&#8217;s own refusal to forget. It is enough.</span>
+            </span>
+          </div>
+
+          <p class="lyrics-section-label">[Chorus]</p>
+          <div class="lyrics-stanza">
+            <span class="lyrics-line">Even the sadness of those days, even the pain of those days</span>
+            <span class="lyrics-line">I loved every bit of it, with you by my side</span>
+            <span class="lyrics-line">In my heart, never coming out, is the bitter smell of lemon</span>
+            <span class="lyrics-line">I can&#8217;t go home until the rain lets up</span>
+            <span class="lyrics-line has-annotation" tabindex="0">Like one half of a split fruit
+              <span class="lyrics-annotation-popup"><span class="lyrics-annotation-label">&#127819; The Lemon, Completed</span>The final iteration of the lemon image makes explicit what was implicit all along: speaker and beloved were two halves of the same fruit. Split apart. Both incomplete now. The image that opened as grief&#8217;s sensory signature becomes, at the close, a metaphor for the love itself &#8212; something that only makes sense as a whole.</span>
+            </span>
+            <span class="lyrics-line">Even now, you&#8217;re my light</span>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- YONEZU TAGALOG -->
+      <div class="lyrics-panel" id="lp-yonezu-tagalog">
+        <div class="lyrics-block">
+          <p class="lyrics-section-label">[Intro]</p>
+          <div class="lyrics-stanza">
+            <span class="lyrics-line">Sana&#8217;y isa lamang itong panaginip</span>
+            <span class="lyrics-line">Ngunit hanggang ngayo&#8217;y ikaw pa rin ang laman ng aking gunita</span>
+            <span class="lyrics-line">Pinapawi ko ang alikabok ng mga lumang alaala</span>
+            <span class="lyrics-line">Tulad ng pagbabalik sa tahanan upang kunin ang nalimutang bagay</span>
+          </div>
+          <p class="lyrics-section-label">[Verse 1]</p>
+          <div class="lyrics-stanza">
+            <span class="lyrics-line">Sa huli, ikaw ang nagturo sa akin na</span>
+            <span class="lyrics-line">May mga ligayang hindi na muling mababawi</span>
+            <span class="lyrics-line">Ang madilim kong nakaraan na hindi ko kayang sambitin</span>
+            <span class="lyrics-line">Kung wala ka, mananatili sana itong nakakubli habambuhay</span>
+          </div>
+          <p class="lyrics-section-label">[Pre-Chorus]</p>
+          <div class="lyrics-stanza">
+            <span class="lyrics-line">Alam kong wala nang kirot</span>
+            <span class="lyrics-line">Na hihigit pa sa dinadala ko ngayon</span>
+          </div>
+          <p class="lyrics-section-label">[Chorus]</p>
+          <div class="lyrics-stanza">
+            <span class="lyrics-line">Maging ang lumbay ng araw na iyon, maging ang hapdi ng panahong iyon</span>
+            <span class="lyrics-line">Minahal ko ang lahat, kasama ka</span>
+            <span class="lyrics-line">Ang mapaklang halimuyak ng lemon ay nananatili sa aking puso</span>
+            <span class="lyrics-line">Hindi ako makauwi hangga&#8217;t hindi humuhupa ang ulan</span>
+            <span class="lyrics-line">Hanggang ngayo&#8217;y ikaw pa rin ang aking tanglaw</span>
+          </div>
+          <p class="lyrics-section-label">[Verse 2]</p>
+          <div class="lyrics-stanza">
+            <span class="lyrics-line">Sa gitna ng dilim, sinusundan ko ang hugis ng iyong likuran</span>
+            <span class="lyrics-line">Maliwanag ko pa ring naaalala ang bawat anyo nito</span>
+            <span class="lyrics-line">Sa tuwing may mga bagay na labis kong hindi kayanin</span>
+            <span class="lyrics-line">Ang mga luha&#8217;y walang tigil sa pag-agos</span>
+          </div>
+          <p class="lyrics-section-label">[Chorus]</p>
+          <div class="lyrics-stanza">
+            <span class="lyrics-line">Kung nasaan ka man ngayon</span>
+            <span class="lyrics-line">At naliligaw rin sa parehong luha at pag-iisa</span>
+            <span class="lyrics-line">Sana&#8217;y burahin mo na lamang ako sa iyong alaala</span>
+            <span class="lyrics-line">Ito ang taimtim kong dasal mula sa kaibuturan ng aking puso</span>
+            <span class="lyrics-line">Hanggang ngayo&#8217;y ikaw pa rin ang aking tanglaw</span>
+          </div>
+          <p class="lyrics-section-label">[Bridge]</p>
+          <div class="lyrics-stanza">
+            <span class="lyrics-line">Higit pa sa aking inaakala</span>
+            <span class="lyrics-line">Iniibig pala kita nang lubusan</span>
+            <span class="lyrics-line">Mula noon, hindi na payapa ang aking paghinga</span>
+            <span class="lyrics-line">Parang isang panaginip na hindi tunay</span>
+            <span class="lyrics-line">Na noon ay lagi kang nasa aking piling</span>
+            <span class="lyrics-line">Ngunit hindi kita malilimutan</span>
+            <span class="lyrics-line">Iyan ang tanging katotohanan</span>
+          </div>
+          <p class="lyrics-section-label">[Chorus]</p>
+          <div class="lyrics-stanza">
+            <span class="lyrics-line">Maging ang lumbay ng araw na iyon, maging ang sakit ng panahong iyon</span>
+            <span class="lyrics-line">Minahal ko ang lahat, kasama ka</span>
+            <span class="lyrics-line">Ang mapaklang halimuyak ng lemon ay nananatili sa aking puso</span>
+            <span class="lyrics-line">Hindi ako makauwi hangga&#8217;t hindi humuhupa ang ulan</span>
+            <span class="lyrics-line">Tulad ng isang hiwang prutas</span>
+            <span class="lyrics-line">Hanggang ngayo&#8217;y ikaw pa rin ang aking tanglaw</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- SIDE BY SIDE COMPARE -->
+      <div class="lyrics-panel" id="lp-compare">
+        <div class="lyrics-compare-grid">
+          <div class="lyrics-compare-col">
+            <p class="lyrics-compare-label mcr">The World Is Ugly &#8212; MCR (English)</p>
+            <div class="lyrics-block" style="margin:0;">
+              <div class="lyrics-stanza">
+                <span class="lyrics-line has-annotation" tabindex="0">The world is ugly, but you&#8217;re beautiful to me
+                  <span class="lyrics-annotation-popup"><span class="lyrics-annotation-label">&#128273; Direct Declaration</span>MCR states its thesis immediately and directly. No warmup, no circling. The world&#8217;s ugliness is assumed; love is the counterweight. Western directness: emotion named, not implied. The thesis arrives in line one.</span>
+                </span>
+                <span class="lyrics-line">You are the only thing that&#8217;s good in my world</span>
+                <span class="lyrics-line">If you&#8217;re feeling broken, you know I&#8217;ll hold you together</span>
+              </div>
+              <div class="lyrics-stanza">
+                <span class="lyrics-line">And if the world around you falls apart</span>
+                <span class="lyrics-line">I&#8217;ll still be here</span>
+                <span class="lyrics-line">Holding all the pieces of your heart</span>
+              </div>
+            </div>
+          </div>
+          <div class="lyrics-compare-col">
+            <p class="lyrics-compare-label yonezu">Lemon &#8212; Yonezu (Japanese / English translation)</p>
+            <div class="lyrics-block" style="margin:0;">
+              <div class="lyrics-stanza">
+                <span class="lyrics-line has-annotation" tabindex="0">&#22818;&#12394;&#12425;&#12400; &#8212; If only this were a dream
+                  <span class="lyrics-annotation-popup"><span class="lyrics-annotation-label">&#127819; Indirect Entry</span>Yonezu opens through a hypothetical &#8212; the wish that reality were otherwise. No direct statement; arrival at emotion through the door of the conditional. Eastern indirectness: feeling evoked before it is named. The opposite of MCR&#8217;s approach.</span>
+                </span>
+                <span class="lyrics-line">&#32884;&#12395;&#27410;&#12426; &#8212; It stays in my chest, won&#8217;t leave</span>
+                <span class="lyrics-line has-annotation" tabindex="0">&#33592;&#12356;&#12524;&#12514;&#12531;&#12398;&#21619;&#12356; &#8212; The bitter scent of lemon
+                  <span class="lyrics-annotation-popup"><span class="lyrics-annotation-label">&#127819; The Central Symbol</span>The lemon is grief&#8217;s sensory double. Compare MCR&#8217;s &#8220;ugliness&#8221; (visual, unnamed, abstract) to Yonezu&#8217;s &#8220;lemon scent&#8221; (sensory, specific, involuntary). East vs West even in the metaphor&#8217;s sensory mode.</span>
+                </span>
+              </div>
+              <div class="lyrics-stanza">
+                <span class="lyrics-line">&#21531;&#12398;&#12356;&#12394;&#12356;&#22812; &#8212; The nights without you</span>
+                <span class="lyrics-line has-annotation" tabindex="0">&#20170;&#12391;&#12418;&#24859;&#12375;&#12390;&#12427; &#8212; Even now, I still love you
+                  <span class="lyrics-annotation-popup"><span class="lyrics-annotation-label">&#10084; Shared Destination</span>Both songs arrive here: love that persists. MCR declares it upfront; Yonezu arrives after twelve lines of imagery. The declaration is the same. The journey is the analysis. Two cultures, one truth.</span>
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div style="margin-top:3rem; padding:1.75rem; background:var(--cream); border:1px solid var(--border); border-left:3px solid var(--amber);">
+          <p style="font-family:'Space Mono',monospace;font-size:0.65rem;letter-spacing:0.15em;text-transform:uppercase;color:var(--amber);margin-bottom:0.75rem;">Shared Meaning &middot; Both Songs</p>
+          <p style="font-family:'Playfair Display',serif;font-size:1.1rem;font-style:italic;color:var(--ink);line-height:1.7;">Both songs arrive at the same destination &#8212; love that persists despite loss &#8212; but by opposite routes. MCR announces it; Yonezu arrives at it. MCR offers presence; Yonezu mourns absence. The declaration is the same. The journey is the analysis.</p>
+        </div>
+      </div>
+
+    </div><!-- end lyrics-content-area -->
+  </div>
+</section>
+
+<!-- COMPARISON TABLE -->
+<section id="comparison" aria-labelledby="compare-heading">
+  <div class="container">
+    <p class="section-label reveal">Side by Side</p>
+    <h2 id="compare-heading" class="section-title reveal">Similarities &amp; Differences</h2>
+    <p class="reveal" style="font-size:1.1rem; color:var(--muted); max-width:620px; margin-bottom:0;">A structured examination of where these two songs converge and diverge &#8212; in tone, symbolism, cultural context, and emotional intent.</p>
+
+    <div class="compare-grid reveal" style="margin-top:3rem;">
+      <div class="compare-col mcr-col">
+        <div class="compare-col-header">The World Is Ugly &#8212; MCR</div>
+        <div class="compare-cell">
+          <p class="compare-category">Central Theme</p>
+          <p class="compare-value">Love as survival mechanism against a broken world. The world cannot be fixed &#8212; only endured through devotion.</p>
+        </div>
+        <div class="compare-cell">
+          <p class="compare-category">Emotional Register</p>
+          <p class="compare-value">Defiant tenderness. Bruised but resolute. A whispered declaration within theatrical wreckage.</p>
+        </div>
+        <div class="compare-cell">
+          <p class="compare-category">Key Symbol</p>
+          <p class="compare-value">Darkness / Ugliness &#8212; ambient, unnamed, total. The world as a failed backdrop to love.</p>
+        </div>
+        <div class="compare-cell">
+          <p class="compare-category">Cultural Lens</p>
+          <p class="compare-value">American emo tradition. Apocalyptic aesthetics. Suburban disillusionment. Grief made theatrical and spectacular.</p>
+        </div>
+        <div class="compare-cell">
+          <p class="compare-category">Expression Style</p>
+          <p class="compare-value">Direct, declarative, second-person address. No ambiguity. Emotion named, not suggested.</p>
+        </div>
+        <div class="compare-cell">
+          <p class="compare-category">Storytelling</p>
+          <p class="compare-value">Announces the thesis upfront. The speaker is alive, here, insisting. Love in the present tense.</p>
+        </div>
+        <div class="compare-cell">
+          <p class="compare-category">Message</p>
+          <p class="compare-value">Even in an irreparably ugly world, love is real and worth protecting. Presence as a form of resistance.</p>
+        </div>
+        <div class="compare-cell">
+          <p class="compare-category">Resolution</p>
+          <p class="compare-value">No resolution &#8212; but affirmation. Love doesn&#8217;t fix things; it makes them bearable.</p>
+        </div>
+        <div class="compare-cell">
+          <p class="compare-category">Similarities</p>
+          <p class="compare-value">Both center love in the face of loss. Both resist easy comfort. Both address an irreplaceable individual. Both find meaning in surviving grief rather than solving it.</p>
+        </div>
+      </div>
+      <div class="compare-col yonezu-col">
+        <div class="compare-col-header">Lemon (&#12524;&#12514;&#12531;) &#8212; Kenshi Yonezu</div>
+        <div class="compare-cell">
+          <p class="compare-category">Central Theme</p>
+          <p class="compare-value">Grief as sensory memory. The persistence of someone&#8217;s presence through smell, taste, color, and cold.</p>
+        </div>
+        <div class="compare-cell">
+          <p class="compare-category">Emotional Register</p>
+          <p class="compare-value">Quiet ache. Crystalline sadness. Grief observed with devastating clarity rather than performed loudly.</p>
+        </div>
+        <div class="compare-cell">
+          <p class="compare-category">Key Symbol</p>
+          <p class="compare-value">Lemon &#8212; tartness of memory, yellow brightness of the lost person, the involuntary shock of grief.</p>
+        </div>
+        <div class="compare-cell">
+          <p class="compare-category">Cultural Lens</p>
+          <p class="compare-value">Japanese <em>mono no aware</em> (pathos of transience). Seasonal aesthetics. Grief internalized and expressed through indirect imagery.</p>
+        </div>
+        <div class="compare-cell">
+          <p class="compare-category">Expression Style</p>
+          <p class="compare-value">Indirect, sensory, imagistic. Meaning conveyed through what is not said as much as what is. <em>Ma</em> (negative space) as composition.</p>
+        </div>
+        <div class="compare-cell">
+          <p class="compare-category">Storytelling</p>
+          <p class="compare-value">Circles around loss through seasons, scents, and memories. The beloved is absent; the speaker reaches through images to touch them.</p>
+        </div>
+        <div class="compare-cell">
+          <p class="compare-category">Message</p>
+          <p class="compare-value">Loss does not erase. The person remains in sensation, in an unanswerable question: what did I mean to you?</p>
+        </div>
+        <div class="compare-cell">
+          <p class="compare-category">Resolution</p>
+          <p class="compare-value">No resolution &#8212; but continuation. Grief is not overcome; it becomes the shape of memory itself.</p>
+        </div>
+        <div class="compare-cell">
+          <p class="compare-category">Similarities</p>
+          <p class="compare-value">Both refuse resolution. Both locate love as the one true thing amid brokenness. Both remain necessary across cultures because both are honest about grief&#8217;s irreducible weight.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- IMAGE BANNER 2 -->
+<div class="image-banner" aria-hidden="true">
+  <img src="https://images.unsplash.com/photo-1446057032654-9d8885db76c6?w=1600&auto=format&fit=crop&q=80" alt="Beautiful autumn leaves representing the bittersweet themes shared between both songs">
+  <div class="image-banner-overlay">
+    <div class="image-banner-text">
+      &#8220;The more distant you are,<br>
+      <span>the more clearly I can see you.&#8221;</span>
+    </div>
+  </div>
+</div>
+
+<!-- ANNOTATIONS INDEX -->
+<section id="annotations" aria-labelledby="anno-heading">
+  <div class="container">
+    <p class="section-label reveal">Key Insights</p>
+    <h2 id="anno-heading" class="section-title reveal">Analysis Notes</h2>
+    <p class="reveal" style="font-size:1.1rem; color:var(--muted); max-width:620px; margin-bottom:0;">Core observations from the comparative analysis &#8212; thematic, cultural, and symbolic.</p>
+
+    <div class="anno-grid" style="margin-top:3rem;">
+      <div class="anno-card reveal reveal-delay-1">
+        <p class="anno-card-tag mcr">My Chemical Romance</p>
+        <p class="anno-card-title">Love as Defiance</p>
+        <p class="anno-card-sub">Western &middot; Emo &middot; Declaration</p>
+        <p class="anno-card-body">In MCR&#8217;s world, love is an act of resistance against ugliness and despair. Tenderness is not soft &#8212; it is the bravest possible response to a broken world. This positions love as inherently political in the American context.</p>
+      </div>
+      <div class="anno-card reveal reveal-delay-2">
+        <p class="anno-card-tag yonezu">Kenshi Yonezu</p>
+        <p class="anno-card-title">Mono no Aware</p>
+        <p class="anno-card-sub">Japanese &middot; Aesthetics &middot; Transience</p>
+        <p class="anno-card-body">The Japanese concept of <em>mono no aware</em> &#8212; the pathos of things &#8212; underlies all of Lemon&#8217;s emotional logic. Beauty is intensified by its impermanence; grief and love are not opposites but the same sensation experienced across time.</p>
+      </div>
+      <div class="anno-card reveal reveal-delay-3">
+        <p class="anno-card-tag both">Shared Theme</p>
+        <p class="anno-card-title">The Unanswerable Question</p>
+        <p class="anno-card-sub">Both Songs &middot; Loss &middot; Longing</p>
+        <p class="anno-card-body">Both songs orbit a question that cannot be answered: MCR asks &#8220;is there anything real in this world?&#8221; Yonezu asks &#8220;what did I mean to you?&#8221; Both live with the question rather than resolving it &#8212; grief&#8217;s power lies precisely in its irresolvability.</p>
+      </div>
+      <div class="anno-card reveal reveal-delay-1">
+        <p class="anno-card-tag mcr">My Chemical Romance</p>
+        <p class="anno-card-title">Theatrical Vulnerability</p>
+        <p class="anno-card-sub">Emo &middot; Spectacle &middot; American</p>
+        <p class="anno-card-body">MCR&#8217;s usual mode is theatrical grandeur &#8212; but &#8220;The World Is Ugly&#8221; strips that away. The vulnerability is all the more powerful for the restraint, like a theater actor stepping offstage to whisper directly to you.</p>
+      </div>
+      <div class="anno-card reveal reveal-delay-2">
+        <p class="anno-card-tag yonezu">Kenshi Yonezu</p>
+        <p class="anno-card-title">Sensory Memory as Archive</p>
+        <p class="anno-card-sub">Japanese &middot; Grief &middot; The Body</p>
+        <p class="anno-card-body">Yonezu&#8217;s genius is locating grief in the body rather than the mind. The lemon&#8217;s tartness, winter&#8217;s cold &#8212; these are things the nervous system holds after the conscious mind has tried to let go. Grief lives in sensation.</p>
+      </div>
+      <div class="anno-card reveal reveal-delay-3">
+        <p class="anno-card-tag both">Shared Theme</p>
+        <p class="anno-card-title">Global Grief, Local Voice</p>
+        <p class="anno-card-sub">Comparative &middot; Cultural &middot; Universal</p>
+        <p class="anno-card-body">Despite their radically different cultural contexts, both songs address the same fundamental human experience: how to hold love when the world &#8212; or death &#8212; makes it impossible to keep. The Global North screams; the Global South whispers. Both are saying the same true thing.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- REFLECTION -->
+<section id="reflection" aria-labelledby="reflect-heading">
+  <div class="container">
+    <p class="section-label reveal">Closing Thoughts</p>
+    <h2 id="reflect-heading" class="section-title reveal">Reflection on the Analysis</h2>
+
+    <div class="reflection-body">
+      <p class="reveal">What emerges from placing these two songs side by side is not a story of difference but a story of parallel human experiences arriving at similar truths through radically different cultural vocabularies. MCR&#8217;s Gerard Way and Kenshi Yonezu both found themselves &#8212; knowingly or not &#8212; writing the same song: a song about how love and loss occupy the same impossible, essential space.</p>
+
+      <div class="reflection-pull reveal">
+        &#8220;Music does not translate. It transmits. And what is transmitted across the Pacific, across genres, across languages, is the same frequency: the unbearable weight of caring about something in a world designed to take it away.&#8221;
+      </div>
+
+      <p class="reveal">What is most remarkable is the difference in cultural permission. In the United States, emo gave young people &#8212; particularly young men &#8212; a space to perform vulnerability loudly, publicly, dramatically. In Japan, the tradition of internalized expression meant Yonezu&#8217;s grief was communicated in images, in negative space, in what was deliberately left unsaid. Both approaches are valid. Both reach into the listener and find something true.</p>
+
+      <p class="reveal">The lemon and the ugliness. The winter cold and the declaration of love. Yonezu&#8217;s silence and MCR&#8217;s cry. These are not opposites &#8212; they are the same grief in different languages. And in a world that continues to be ugly, and in which lemons continue to ambush us in ordinary moments, both songs remain necessary &#8212; proof that somewhere, someone else has felt this exact thing, and made it into something worth hearing.</p>
+    </div>
+
+    <div class="translator-sig reveal">
+      <div class="sig-avatar" aria-hidden="true">&#10022;</div>
+      <div class="sig-info">
+        <p class="sig-name">Comparative Music Analysis</p>
+        <p class="sig-role">Global North &#215; Global South &middot; Cultural Studies</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="container-wide">
+    <div class="footer-inner">
+      <div>
+        <p class="footer-brand">RESONANCE</p>
+        <p class="footer-desc">A comparative analysis of &#8220;The World Is Ugly&#8221; by My Chemical Romance and &#8220;Lemon&#8221; by Kenshi Yonezu &#8212; exploring how Global North and Global South musical traditions navigate grief, love, and loss.</p>
+      </div>
+      <div class="footer-links">
+        <a href="#about">Overview</a>
+        <a href="#gallery">The Songs</a>
+        <a href="#reader">Song Analysis</a>
+        <a href="#lyrics-section">Lyrics</a>
+        <a href="#comparison">Compare</a>
+        <a href="#annotations">Key Insights</a>
+        <a href="#reflection">Reflection</a>
+      </div>
+    </div>
+    <p class="footer-bottom">&#169; 2025 RESONANCE &middot; Comparative Musical Analysis &middot; Academic Project</p>
+  </div>
+</footer>
+
+<script>
+// Progress Bar
+const bar = document.getElementById('progress-bar');
+window.addEventListener('scroll', () => {
+  const doc = document.documentElement;
+  const total = doc.scrollHeight - doc.clientHeight;
+  bar.style.width = (window.scrollY / total * 100) + '%';
+});
+
+// Nav scroll
+const nav = document.getElementById('main-nav');
+window.addEventListener('scroll', () => nav.classList.toggle('scrolled', window.scrollY > 50));
+
+// Theme Toggle
+const themeToggle = document.getElementById('theme-toggle');
+const themeIcon = document.getElementById('theme-icon');
+const themeLabel = document.getElementById('theme-label');
+themeToggle.addEventListener('click', () => {
+  const isDark = document.body.getAttribute('data-theme') === 'dark';
+  document.body.setAttribute('data-theme', isDark ? 'light' : 'dark');
+  themeIcon.textContent = isDark ? '\uD83C\uDF19' : '\u2600\uFE0F';
+  themeLabel.textContent = isDark ? 'Dark' : 'Light';
+});
+
+// Analysis Tab Switch
+function switchTab(tab) {
+  document.querySelectorAll('.text-panel').forEach(p => { p.classList.remove('active'); p.style.display = 'none'; });
+  document.querySelectorAll('.reader-tab').forEach(t => { t.classList.remove('active'); t.setAttribute('aria-selected','false'); });
+  const active = document.getElementById('panel-' + tab);
+  const activeTab = document.getElementById('tab-' + tab);
+  active.style.display = 'block';
+  requestAnimationFrame(() => active.classList.add('active'));
+  activeTab.classList.add('active');
+  activeTab.setAttribute('aria-selected', 'true');
+}
+document.querySelectorAll('.text-panel').forEach(p => { if (!p.classList.contains('active')) p.style.display = 'none'; });
+
+// Parallel View
+const parallelToggle = document.getElementById('parallel-toggle');
+const parallelGrid = document.getElementById('parallel-grid');
+function toggleParallel() {
+  const isOn = parallelToggle.classList.toggle('on');
+  parallelToggle.setAttribute('aria-pressed', isOn);
+  parallelGrid.classList.toggle('active', isOn);
+}
+
+// Annotations
+document.querySelectorAll('.anno').forEach(el => {
+  el.addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.classList.toggle('open'); }
+    if (e.key === 'Escape') el.classList.remove('open');
+  });
+  document.addEventListener('click', e => { if (!el.contains(e.target)) el.classList.remove('open'); });
+});
+
+// Lyrics Section Logic
+let currentSong = 'mcr';
+let currentView = 'original';
+
+function updateLyricsDisplay() {
+  document.querySelectorAll('.lyrics-panel').forEach(p => p.classList.remove('active'));
+
+  const viewTabs = document.getElementById('lyrics-view-tabs');
+  const lyricsNote = document.getElementById('lyrics-note');
+
+  if (currentSong === 'compare') {
+    viewTabs.style.display = 'none';
+    lyricsNote.textContent = 'Hover over highlighted lines for symbolic annotations';
+    document.getElementById('lp-compare').classList.add('active');
+  } else {
+    viewTabs.style.display = 'flex';
+    lyricsNote.textContent = currentView === 'tagalog'
+      ? 'Tagalog translation \u2014 hover highlighted lines for cultural interpretation notes'
+      : 'Hover over highlighted lines for analysis & annotations';
+    const panelId = 'lp-' + currentSong + '-' + currentView;
+    const panel = document.getElementById(panelId);
+    if (panel) panel.classList.add('active');
+  }
+}
+
+function switchLyricsSong(song) {
+  currentSong = song;
+  document.querySelectorAll('.lyrics-song-tab').forEach(t => {
+    t.classList.remove('active');
+    t.setAttribute('aria-selected', 'false');
+  });
+  const tab = document.getElementById('lsong-' + song);
+  if (tab) { tab.classList.add('active'); tab.setAttribute('aria-selected', 'true'); }
+  updateLyricsDisplay();
+}
+
+function switchLyricsView(view) {
+  currentView = view;
+  document.querySelectorAll('.lyrics-view-tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.lyrics-view-tab[data-view="' + view + '"]').forEach(t => t.classList.add('active'));
+  updateLyricsDisplay();
+}
+
+// Background Music
+const bgMusic = document.getElementById('bg-music');
+const musicBar = document.getElementById('music-bar');
+const musicToggleBtn = document.getElementById('music-toggle-btn');
+const musicIcon = document.getElementById('music-icon');
+const musicPlayBtn = document.getElementById('music-play-btn');
+const musicVolume = document.getElementById('music-volume');
+const musicClose = document.getElementById('music-close');
+let musicVisible = false;
+let musicPlaying = false;
+
+bgMusic.volume = 0.3;
+
+// Push page content up when bar is visible so nothing hides behind it
+function setBodyPadding(visible) {
+  document.body.style.paddingBottom = visible
+    ? (musicBar.offsetHeight + 4) + 'px'
+    : '0px';
+}
+
+musicToggleBtn.addEventListener('click', () => {
+  if (!musicVisible) {
+    musicBar.classList.add('visible');
+    musicVisible = true;
+    musicToggleBtn.classList.add('playing');
+    // wait one frame so offsetHeight is correct after slide-in
+    requestAnimationFrame(() => setBodyPadding(true));
+    playMusic();
+  } else {
+    togglePlayPause();
+  }
+});
+
+function playMusic() {
+  bgMusic.play().then(() => {
+    musicPlaying = true;
+    musicPlayBtn.textContent = '\u23F8';
+    musicIcon.textContent = '\u266B';
+    musicIcon.classList.add('pulse');
+  }).catch(() => {
+    musicPlaying = false;
+    musicPlayBtn.textContent = '\u25B6';
+  });
+}
+
+function togglePlayPause() {
+  if (musicPlaying) {
+    bgMusic.pause();
+    musicPlaying = false;
+    musicPlayBtn.textContent = '\u25B6';
+    musicIcon.textContent = '\u266A';
+    musicIcon.classList.remove('pulse');
+    musicToggleBtn.classList.remove('playing');
+  } else {
+    playMusic();
+    musicToggleBtn.classList.add('playing');
+  }
+}
+
+musicPlayBtn.addEventListener('click', togglePlayPause);
+musicVolume.addEventListener('input', () => { bgMusic.volume = musicVolume.value; });
+musicClose.addEventListener('click', () => {
+  bgMusic.pause();
+  musicPlaying = false;
+  musicBar.classList.remove('visible');
+  musicVisible = false;
+  musicToggleBtn.classList.remove('playing');
+  musicIcon.textContent = '\u266A';
+  musicIcon.classList.remove('pulse');
+  setBodyPadding(false);
+});
+
+// Keep padding in sync if window is resized while bar is open
+window.addEventListener('resize', () => {
+  if (musicVisible) setBodyPadding(true);
+});
+
+// Scroll Reveal
+const reveals = document.querySelectorAll('.reveal');
+const observer = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (e.isIntersecting) { e.target.classList.add('visible'); observer.unobserve(e.target); }
+  });
+}, { threshold: 0.1, rootMargin: '0px 0px -40px 0px' });
+reveals.forEach(el => observer.observe(el));
+
+// Smooth Nav Scrolling
+document.querySelectorAll('a[href^="#"], .footer-links a').forEach(a => {
+  a.addEventListener('click', e => {
+    const href = a.getAttribute('href');
+    if (href && href.startsWith('#') && href.length > 1) {
+      e.preventDefault();
+      const target = document.querySelector(href);
+      if (target) target.scrollIntoView({ behavior: 'smooth' });
+    }
+  });
+});
+</script>
+</body>
+</html>
